@@ -10,40 +10,40 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
 
   it("serves robots.txt, sitemap.xml, and llms.txt with exact content types", async () => {
     const robots = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/robots.txt"),
+      new Request("https://localbrain.iglustar.io/robots.txt"),
       emptyEnv,
     );
     expect(robots.status).toBe(200);
     expect(robots.headers.get("content-type")).toContain("text/plain");
-    expect(await robots.text()).toContain("Sitemap: https://localbrain.anvilwolf.com/sitemap.xml");
+    expect(await robots.text()).toContain("Sitemap: https://localbrain.iglustar.io/sitemap.xml");
 
     const sitemap = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/sitemap.xml"),
+      new Request("https://localbrain.iglustar.io/sitemap.xml"),
       emptyEnv,
     );
     expect(sitemap.status).toBe(200);
     expect(sitemap.headers.get("content-type")).toContain("application/xml");
-    expect(await sitemap.text()).toContain("<loc>https://localbrain.anvilwolf.com/</loc>");
+    expect(await sitemap.text()).toContain("<loc>https://localbrain.iglustar.io/</loc>");
 
     const llms = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/llms.txt"),
+      new Request("https://localbrain.iglustar.io/llms.txt"),
       emptyEnv,
     );
     expect(llms.status).toBe(200);
     expect(llms.headers.get("content-type")).toContain("text/markdown");
     const llmsBody = await llms.text();
-    expect(llmsBody).toContain("POST https://localbrain.anvilwolf.com/mcp");
-    expect(llmsBody).toContain("https://localbrain.anvilwolf.com/openapi.json");
+    expect(llmsBody).toContain("POST https://localbrain.iglustar.io/mcp");
+    expect(llmsBody).toContain("https://localbrain.iglustar.io/openapi.json");
 
     const headLlms = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/llms.txt", { method: "HEAD" }),
+      new Request("https://localbrain.iglustar.io/llms.txt", { method: "HEAD" }),
       emptyEnv,
     );
     expect(headLlms.status).toBe(200);
     expect(headLlms.headers.get("content-type")).toContain("text/markdown");
 
     const headOpenApi = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/openapi.json", { method: "HEAD" }),
+      new Request("https://localbrain.iglustar.io/openapi.json", { method: "HEAD" }),
       emptyEnv,
     );
     expect(headOpenApi.status).toBe(200);
@@ -53,7 +53,7 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
   it("serves OpenAPI 3.1 at /openapi.json and /api/openapi.json plus /.well-known/mcp.json", async () => {
     for (const path of ["/openapi.json", "/api/openapi.json"]) {
       const res = await handleWorkerRequest(
-        new Request(`https://localbrain.anvilwolf.com${path}`),
+        new Request(`https://localbrain.iglustar.io${path}`),
         emptyEnv,
       );
       expect(res.status).toBe(200);
@@ -64,7 +64,7 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     }
 
     const manifest = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/.well-known/mcp.json"),
+      new Request("https://localbrain.iglustar.io/.well-known/mcp.json"),
       emptyEnv,
     );
     expect(manifest.status).toBe(200);
@@ -75,12 +75,12 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     };
     expect(data.readonly).toBe(true);
     expect(data.tools).toEqual(["search", "get", "graph"]);
-    expect(data.transport.endpoint).toBe("https://localbrain.anvilwolf.com/mcp");
+    expect(data.transport.endpoint).toBe("https://localbrain.iglustar.io/mcp");
   });
 
   it("handles Streamable HTTP MCP JSON-RPC lifecycle and read-only tools", async () => {
     const init = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/mcp", {
+      new Request("https://localbrain.iglustar.io/mcp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
@@ -92,7 +92,7 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     expect(initJson.result.serverInfo.name).toBe("localbrain-demo");
 
     const search = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/mcp", {
+      new Request("https://localbrain.iglustar.io/mcp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -118,7 +118,7 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
 
     // Path traversal blocked on get
     const badGet = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/mcp", {
+      new Request("https://localbrain.iglustar.io/mcp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -136,7 +136,7 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
 
   it("enforces per-IP rate limiting (429 Too Many Requests) on /mcp", async () => {
     const req = () =>
-      new Request("https://localbrain.anvilwolf.com/mcp", {
+      new Request("https://localbrain.iglustar.io/mcp", {
         method: "POST",
         headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
@@ -153,7 +153,7 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
 
   it("returns JSON 404 for unknown /api/* paths", async () => {
     const res = await handleWorkerRequest(
-      new Request("https://localbrain.anvilwolf.com/api/__nonexistent__"),
+      new Request("https://localbrain.iglustar.io/api/__nonexistent__"),
       emptyEnv,
     );
     expect(res.status).toBe(404);
@@ -161,7 +161,32 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     expect(await res.json()).toEqual({ error: "Not found" });
   });
 
-  it("supports env-driven SITE_URL override for upcoming getlocalbrain.com domain swap", async () => {
+  it("redirects legacy localbrain.anvilwolf.com requests to canonical localbrain.iglustar.io preserving path and query", async () => {
+    const getRes = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/api/demo/search?q=sqlite&mode=hybrid"),
+      emptyEnv,
+    );
+    expect(getRes.status).toBe(301);
+    expect(getRes.headers.get("location")).toBe(
+      "https://localbrain.iglustar.io/api/demo/search?q=sqlite&mode=hybrid",
+    );
+
+    const rootRes = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/"),
+      emptyEnv,
+    );
+    expect(rootRes.status).toBe(301);
+    expect(rootRes.headers.get("location")).toBe("https://localbrain.iglustar.io/");
+
+    const postRes = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/mcp", { method: "POST" }),
+      emptyEnv,
+    );
+    expect(postRes.status).toBe(308);
+    expect(postRes.headers.get("location")).toBe("https://localbrain.iglustar.io/mcp");
+  });
+
+  it("supports env-driven SITE_URL override for custom domain deployments", async () => {
     const env = { SITE_URL: "https://getlocalbrain.com" };
     const robots = await handleWorkerRequest(
       new Request("https://getlocalbrain.com/robots.txt"),

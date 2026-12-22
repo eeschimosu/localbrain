@@ -112,7 +112,7 @@ function buildSitemapXml(baseUrl: string): string {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>${baseUrl}/</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -168,6 +168,19 @@ export async function handleWorkerRequest(
   const url = new URL(request.url);
   const path = url.pathname;
   const siteUrl = (env.SITE_URL ?? BASE_URL).replace(/\/+$/, "");
+
+  if (url.hostname === "localbrain.anvilwolf.com") {
+    const target = `${siteUrl}${path}${url.search}`;
+    const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
+    return new Response(null, {
+      status,
+      headers: {
+        Location: target,
+        ...SECURITY_HEADERS,
+        "Cache-Control": "public, max-age=3600",
+      },
+    });
+  }
 
   if (
     request.method === "OPTIONS" &&

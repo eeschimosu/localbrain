@@ -5,12 +5,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](packages/engine/pyproject.toml)
 [![MCP JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC%202.0-orange.svg)](docs/ARCHITECTURE.md)
-[![Live Demo](https://img.shields.io/badge/Demo-localbrain.anvilwolf.com-black.svg)](https://localbrain.anvilwolf.com)
+[![Live Demo](https://img.shields.io/badge/Demo-localbrain.iglustar.io-black.svg)](https://localbrain.iglustar.io)
 
 Plain Markdown in your own git repository is the sole source of truth—no hosted vector database, no cloud lock-in, and zero third-party data uploads. On every machine, LocalBrain builds a disposable SQLite WAL index outside git (`~/.cache/localbrain/`) combining **SQLite FTS5 BM25** with **local embeddings** (optional quantized ONNX `bge-small-en-v1.5` over a Unix socket daemon, or a zero-dependency `hashed-256` vector fallback fused via Reciprocal Rank Fusion), serves a **JSON-RPC 2.0 MCP server** (stdio and Streamable HTTP) with supersession-aware recall and `--as-of` time-travel, merges concurrent multi-machine edits via a line-level 3-way git driver (`merge=lines`), and runs **gitleaks + built-in secret rules** before every proposal or push.
 
-- **Interactive Live Demo & Docs:** [localbrain.anvilwolf.com](https://localbrain.anvilwolf.com)
-- **Live Read-Only Demo MCP Endpoint:** `POST https://localbrain.anvilwolf.com/mcp` (discovery: [`/.well-known/mcp.json`](https://localbrain.anvilwolf.com/.well-known/mcp.json), [`/openapi.json`](https://localbrain.anvilwolf.com/openapi.json), [`/llms.txt`](https://localbrain.anvilwolf.com/llms.txt))
+- **Interactive Live Demo & Docs:** [localbrain.iglustar.io](https://localbrain.iglustar.io)
+- **Live Read-Only Demo MCP Endpoint:** `POST https://localbrain.iglustar.io/mcp` (discovery: [`/.well-known/mcp.json`](https://localbrain.iglustar.io/.well-known/mcp.json), [`/openapi.json`](https://localbrain.iglustar.io/openapi.json), [`/llms.txt`](https://localbrain.iglustar.io/llms.txt))
 
 ---
 

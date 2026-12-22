@@ -1,6 +1,6 @@
 class Localbrain < Formula
   desc "Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP)"
-  homepage "https://localbrain.anvilwolf.com"
+  homepage "https://localbrain.iglustar.io"
   url "https://github.com/eeschimosu/localbrain/archive/refs/tags/v0.1.0.tar.gz"
   sha256 "REPLACE_WITH_RELEASE_TARBALL_SHA256"
   license "MIT"

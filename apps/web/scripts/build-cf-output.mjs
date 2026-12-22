@@ -40,13 +40,14 @@ writeFileSync(
       name: "localbrain-web",
       compatibilityDate: "2026-12-01",
       workersDev: false,
-      domains: ["localbrain.anvilwolf.com"],
+      domains: ["localbrain.iglustar.io", "localbrain.anvilwolf.com"],
       env: {
         ASSETS: { type: "assets" },
       },
       assets: {
         notFoundHandling: "404-page",
         runWorkerFirst: [
+          "/",
           "/mcp",
           "/openapi.json",
           "/api/*",

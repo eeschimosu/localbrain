@@ -25,7 +25,7 @@
    - Interactive landing page live demo (hybrid search + supersession time-travel + gitleaks simulator).
    - GitHub Actions CI green on every commit.
 2. **Public Release & Package Publishing:**
-   - Deploy `apps/web` to `localbrain.anvilwolf.com` via `wrangler deploy`.
+   - Deploy `apps/web` to `localbrain.iglustar.io` via Cloudflare Workers (`cf deploy --prebuilt`).
    - Publish `localbrain` CLI to PyPI + npm (`npx localbrain`) + Homebrew tap + Nix flake tag `v0.1.0`.
 3. **Launch Day Channels:**
    - **Show HN:** *"Show HN: LocalBrain – Local-first, git-synced AI memory (SQLite FTS5 + ONNX + MCP, 6.5 ms recall)"* — lead directly with the benchmark table, `merge=lines` 3-way sync trick, and why hosted vector SaaS failed us.

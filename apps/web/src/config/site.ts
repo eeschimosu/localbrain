@@ -1,4 +1,4 @@
-export const DEFAULT_SITE_URL = "https://localbrain.anvilwolf.com";
+export const DEFAULT_SITE_URL = "https://localbrain.iglustar.io";
 
 export function resolveSiteUrl(override?: string): string {
   const raw =

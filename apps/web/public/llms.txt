@@ -13,14 +13,14 @@
 
 ## Live Web Agent & API Surface
 
-- Homepage & Interactive Playground: https://localbrain.anvilwolf.com/
-- Live Read-Only Demo Streamable HTTP MCP Endpoint: `POST https://localbrain.anvilwolf.com/mcp`
-- MCP Discovery Manifest: https://localbrain.anvilwolf.com/.well-known/mcp.json
-- OpenAPI 3.1 Specification: https://localbrain.anvilwolf.com/openapi.json (alias: https://localbrain.anvilwolf.com/api/openapi.json)
+- Homepage & Interactive Playground: https://localbrain.iglustar.io/
+- Live Read-Only Demo Streamable HTTP MCP Endpoint: `POST https://localbrain.iglustar.io/mcp`
+- MCP Discovery Manifest: https://localbrain.iglustar.io/.well-known/mcp.json
+- OpenAPI 3.1 Specification: https://localbrain.iglustar.io/openapi.json (alias: https://localbrain.iglustar.io/api/openapi.json)
 - Demo REST API:
-  - `GET https://localbrain.anvilwolf.com/api/demo/search?q=hosted+vector+database&mode=hybrid&as_of=2026-09-01`
-  - `GET https://localbrain.anvilwolf.com/api/demo/note?path=wiki/decisions/adr-002-local-sqlite-hybrid.md`
-  - `GET https://localbrain.anvilwolf.com/api/demo/graph`
+  - `GET https://localbrain.iglustar.io/api/demo/search?q=hosted+vector+database&mode=hybrid&as_of=2026-09-01`
+  - `GET https://localbrain.iglustar.io/api/demo/note?path=wiki/decisions/adr-002-local-sqlite-hybrid.md`
+  - `GET https://localbrain.iglustar.io/api/demo/graph`
 
 ## Live Demo MCP Tools (`POST /mcp`)
 

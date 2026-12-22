@@ -8,8 +8,8 @@ Using an already-owned Cloudflare domain with a strong developer-tool aesthetic 
 
 | Role | Hostname | Backing Service | Spend |
 |---|---|---|---|
-| **Staging & Launch Preview** | `localbrain.anvilwolf.com` | Cloudflare Workers Static Assets (`apps/web/dist`) | $0 (already owned) |
-| Optional Alt Preview | `brain.anvilwolf.com` | Redirect (`301`) to `localbrain.anvilwolf.com` | $0 |
+| **Production & Launch Site** | `localbrain.iglustar.io` | Cloudflare Workers Static Assets (`apps/web/dist`) | $0 (already owned) |
+| Legacy Staging Alias | `localbrain.anvilwolf.com` | Permanent redirect (`301`/`308`) to `localbrain.iglustar.io` | $0 |
 
 ## 2. Dedicated Domain Recommendations (For Public Launch Go)
 
@@ -20,7 +20,7 @@ When ready for Hacker News / Product Hunt launch, evaluate availability (never a
 
 ## 3. Cloudflare Architecture (Wrangler v4)
 
-- **Marketing & Live Demo (`apps/web`):** Static Astro 5 bundle deployed to Cloudflare Workers Static Assets via `apps/web/cloudflare.config.ts` (`cf deploy dist`, `workersDev: false`, custom domain `localbrain.anvilwolf.com`). Zero cold-start origin server, sub-30 ms edge TTFB globally, free-tier friendly.
+- **Marketing & Live Demo (`apps/web`):** Static Astro 5 bundle deployed to Cloudflare Workers Static Assets via `apps/web/cloudflare.config.ts` (`cf deploy --prebuilt`, `workersDev: false`, custom domains `localbrain.iglustar.io` and `localbrain.anvilwolf.com` redirect). Zero cold-start origin server, sub-30 ms edge TTFB globally, free-tier friendly.
 - **Custom Route (added at deploy time via CLI or staging env):**
   ```bash
   # Dry-run verified locally first:
