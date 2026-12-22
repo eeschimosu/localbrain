@@ -1,0 +1,134 @@
+---
+import ThemeToggle from "../components/ThemeToggle.astro";
+import { SITE_URL } from "../config/site";
+import Layout from "../layouts/Layout.astro";
+import "../styles/global.css";
+
+const canonicalUrl = `${SITE_URL}/privacy`;
+---
+
+<Layout
+  title="Privacy Policy | LocalBrain"
+  description="LocalBrain runs 100% locally with zero telemetry. Plain Markdown stays in your git repo, and the public demo endpoint serves only synthetic notes with zero tracking."
+  canonical={canonicalUrl}
+>
+  <header class="site-header">
+    <div class="container header-row">
+      <a class="wordmark" href="/">
+        <img src="/favicon.svg" alt="" width="30" height="30" />
+        <span>localbrain</span>
+      </a>
+      <div class="header-actions">
+        <ThemeToggle />
+        <a class="btn btn--ink" href="/">Back to home</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container legal">
+    <p class="legal__eyebrow">Privacy Policy · Effective 2026-12-22</p>
+    <h1>Your notes stay on your disk.</h1>
+    <p class="legal__lead">
+      LocalBrain is an MIT open-source, local-first AI memory tool. We do not collect telemetry, sell
+      data, run third-party analytics, or host your private Markdown vault.
+    </p>
+
+    <section class="legal__section">
+      <h2>1. Local CLI, MCP Server &amp; Memory Explorer</h2>
+      <p>
+        When you run <code>localbrain</code>, <code>localbrain-mcp</code>, or the local Explorer
+        (<code>apps/explorer</code>) on your own machine:
+      </p>
+      <ul class="md-list">
+        <li>
+          <strong>Zero outbound telemetry:</strong> LocalBrain never phones home, sends usage
+          metrics, or uploads notes to any external server.
+        </li>
+        <li>
+          <strong>Local-only storage:</strong> Plain Markdown files live in your own directory and
+          your own git remotes. SQLite FTS5 and embedding indexes live locally in
+          <code>~/.cache/localbrain/</code> outside git.
+        </li>
+        <li>
+          <strong>Local secret scanning:</strong> Built-in token rules and <code>gitleaks</code> run
+          locally before commits, pushes, and agent proposals to prevent accidental secret leaks.
+        </li>
+      </ul>
+    </section>
+
+    <section class="legal__section">
+      <h2>2. Public Website &amp; Read-Only Demo MCP Endpoint</h2>
+      <p>
+        This website (<code>https://localbrain.iglustar.io</code>) provides static documentation, a
+        client-side playground, and a public read-only demo Streamable HTTP MCP endpoint
+        (<code>POST /mcp</code> and <code>GET /api/demo/*</code>) backed exclusively by a synthetic
+        11-note engineering corpus.
+      </p>
+      <ul class="md-list">
+        <li>
+          <strong>No accounts, cookies, or ad trackers:</strong> We do not set tracking cookies,
+          load third-party analytics scripts, or make third-party font requests.
+        </li>
+        <li>
+          <strong>Browser storage:</strong> Only your optional Light/Dark theme selection
+          (<code>localbrain-theme</code>) is saved locally in your browser's
+          <code>localStorage</code>.
+        </li>
+        <li>
+          <strong>Ephemeral rate limiting:</strong> Requests to <code>POST /mcp</code> and
+          <code>GET /api/demo/*</code> are rate-limited to 60 requests per minute per IP in
+          short-lived Cloudflare Worker memory. Request payloads and IP counters are not written to
+          any persistent database.
+        </li>
+        <li>
+          <strong>Do not send secrets to the public demo:</strong> The public demo endpoint is
+          strictly read-only over sample notes; never include private data or credentials in demo
+          queries.
+        </li>
+      </ul>
+    </section>
+
+    <section class="legal__section">
+      <h2>3. Infrastructure &amp; Security Reporting</h2>
+      <p>
+        Static pages and the read-only demo Worker are served via Cloudflare Workers. Standard
+        edge network telemetry may be processed by Cloudflare solely for DDoS mitigation and TLS
+        delivery.
+      </p>
+      <p>
+        For security vulnerabilities or privacy questions, report privately via{" "}
+        <a
+          class="text-link"
+          href="https://github.com/eeschimosu/localbrain/security/advisories/new"
+          target="_blank"
+          rel="noreferrer"
+        >
+          GitHub Private Vulnerability Reporting
+        </a>{" "}
+        or review our{" "}
+        <a
+          class="text-link"
+          href="https://github.com/eeschimosu/localbrain/blob/main/SECURITY.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Security Policy
+        </a>
+        .
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>LocalBrain. MIT open core. Plain Markdown in git.</span>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/openapi.json">OpenAPI 3.1</a>
+        <a href="/.well-known/mcp.json">MCP manifest</a>
+      </div>
+    </div>
+  </footer>
+</Layout>

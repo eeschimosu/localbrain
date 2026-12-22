@@ -116,6 +116,12 @@ function buildSitemapXml(baseUrl: string): string {
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
+  <url>
+    <loc>${baseUrl}/privacy</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
 </urlset>
 `;
 }
@@ -137,6 +143,7 @@ function buildLlmsTxt(baseUrl: string): string {
 ## Live Web Agent & API Surface
 
 - Homepage & Interactive Playground: ${baseUrl}/
+- Privacy Policy: ${baseUrl}/privacy
 - Live Read-Only Demo Streamable HTTP MCP Endpoint: \`POST ${baseUrl}/mcp\`
 - MCP Discovery Manifest: ${baseUrl}/.well-known/mcp.json
 - OpenAPI 3.1 Specification: ${baseUrl}/openapi.json (alias: ${baseUrl}/api/openapi.json)

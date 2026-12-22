@@ -6,11 +6,44 @@ build-backend = "setuptools.build_meta"
 name = "localbrain"
 version = "0.1.0"
 description = "Local-first, git-synced AI memory appliance with SQLite FTS5, ONNX hybrid search, gitleaks guard, and MCP server."
-readme = "../../README.md"
-license = { text = "MIT" }
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "LocalBrain Contributors" }]
 requires-python = ">=3.12"
-keywords = ["ai", "memory", "mcp", "sqlite", "fts5", "onnx", "git", "local-first"]
+keywords = [
+  "ai",
+  "memory",
+  "mcp",
+  "model-context-protocol",
+  "sqlite",
+  "fts5",
+  "onnx",
+  "git",
+  "local-first",
+  "knowledge-graph",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Libraries",
+  "Topic :: Text Processing :: Indexing",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://localbrain.iglustar.io"
+Repository = "https://github.com/eeschimosu/localbrain"
+Documentation = "https://github.com/eeschimosu/localbrain/tree/main/docs"
+Issues = "https://github.com/eeschimosu/localbrain/issues"
+Security = "https://github.com/eeschimosu/localbrain/blob/main/SECURITY.md"
 
 [project.optional-dependencies]
 embeddings = [

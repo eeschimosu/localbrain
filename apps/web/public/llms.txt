@@ -14,6 +14,7 @@
 ## Live Web Agent & API Surface
 
 - Homepage & Interactive Playground: https://localbrain.iglustar.io/
+- Privacy Policy: https://localbrain.iglustar.io/privacy
 - Live Read-Only Demo Streamable HTTP MCP Endpoint: `POST https://localbrain.iglustar.io/mcp`
 - MCP Discovery Manifest: https://localbrain.iglustar.io/.well-known/mcp.json
 - OpenAPI 3.1 Specification: https://localbrain.iglustar.io/openapi.json (alias: https://localbrain.iglustar.io/api/openapi.json)
