@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a bug in LocalBrain CLI, MCP server, sync driver, or Explorer
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. If this is a security vulnerability, please report it privately via **Security -> Advisories** instead of opening a public issue.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear, concise description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Python Engine / CLI (`packages/engine`)
+        - MCP Server (`localbrain-mcp` stdio / HTTP)
+        - Git Sync / `merge=lines` / Secret Guard
+        - Local Web Explorer (`apps/explorer`)
+        - Docs / Demo Site (`apps/web`)
+        - Swift Companion (`companion/swift`)
+        - Packaging (`uvx` / `nix` / `brew` / `npx`)
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: Exact commands or steps to reproduce the issue.
+      placeholder: |
+        1. `localbrain init /tmp/test-brain`
+        2. `localbrain --root /tmp/test-brain search "..."`
+        3. Observe error...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, Node version (if applicable), and AI harness (Claude Code, Cursor, Codex, Gemini, T3 Code).
+      placeholder: |
+        - OS: macOS 15 / Ubuntu 24.04
+        - Python: 3.14.x
+        - Harness: Claude Code
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Output or Logs
+      description: Paste sanitized terminal output or JSON-RPC traces (remove any personal paths or secrets).
+      render: shell

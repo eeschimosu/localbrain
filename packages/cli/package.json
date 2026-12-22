@@ -1,0 +1,16 @@
+{
+  "name": "localbrain",
+  "version": "0.1.0",
+  "description": "Zero-config CLI launcher for LocalBrain (local-first, git-synced AI memory appliance)",
+  "license": "MIT",
+  "bin": {
+    "localbrain": "./bin/localbrain.mjs"
+  },
+  "files": [
+    "bin/"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

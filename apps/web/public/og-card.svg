@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#F5F4EF"/>
+  <!-- Subtle architectural grid -->
+  <g stroke="#E2DFD6" stroke-width="1">
+    <line x1="80" y1="0" x2="80" y2="630"/>
+    <line x1="600" y1="0" x2="600" y2="630"/>
+    <line x1="1120" y1="0" x2="1120" y2="630"/>
+    <line x1="0" y1="90" x2="1200" y2="90"/>
+    <line x1="0" y1="540" x2="1200" y2="540"/>
+  </g>
+  <!-- Icon mark -->
+  <g transform="translate(80, 126) scale(0.18)">
+    <rect width="512" height="512" rx="112" fill="#0E1116"/>
+    <path d="M164 148V364" stroke="#F5F4EF" stroke-width="26" stroke-linecap="round"/>
+    <path d="M164 292C164 226 348 258 348 184" stroke="#F5F4EF" stroke-width="26" stroke-linecap="round"/>
+    <path d="M164 220C244 220 280 264 348 332" stroke="#647084" stroke-width="22" stroke-linecap="round"/>
+    <circle cx="164" cy="148" r="32" fill="#F5F4EF"/>
+    <circle cx="164" cy="364" r="28" fill="#0E1116" stroke="#F5F4EF" stroke-width="18"/>
+    <circle cx="348" cy="176" r="40" fill="#E8471E"/>
+    <circle cx="348" cy="176" r="14" fill="#F5F4EF"/>
+  </g>
+  <text x="192" y="184" fill="#0E1116" font-family="Space Grotesk, system-ui, sans-serif" font-size="36" font-weight="700" letter-spacing="-0.03em">localbrain</text>
+  <text x="80" y="316" fill="#0E1116" font-family="Space Grotesk, system-ui, sans-serif" font-size="78" font-weight="700" letter-spacing="-0.04em">One local brain for</text>
+  <text x="80" y="402" fill="#0E1116" font-family="Space Grotesk, system-ui, sans-serif" font-size="78" font-weight="700" letter-spacing="-0.04em">every coding agent.</text>
+  <text x="80" y="472" fill="#525866" font-family="Space Grotesk, system-ui, sans-serif" font-size="28" font-weight="400">SQLite FTS5 + ONNX hybrid retrieval. Git-synced. Gitleaks guarded. MCP native.</text>
+  <!-- Carbon terminal strip on right -->
+  <rect x="790" y="126" width="330" height="378" rx="16" fill="#0E1116"/>
+  <text x="820" y="176" fill="#E8471E" font-family="JetBrains Mono, monospace" font-size="18">$ localbrain search</text>
+  <text x="820" y="210" fill="#F5F4EF" font-family="JetBrains Mono, monospace" font-size="16">"sqlite hybrid sync"</text>
+  <line x1="820" y1="234" x2="1090" y2="234" stroke="#252B36" stroke-width="1"/>
+  <text x="820" y="274" fill="#0D9E7A" font-family="JetBrains Mono, monospace" font-size="16">7.6 ms p50 · bm25+vec</text>
+  <text x="820" y="314" fill="#F5F4EF" font-family="JetBrains Mono, monospace" font-size="15">1. storage-engine.md</text>
+  <text x="820" y="346" fill="#9BA3B4" font-family="JetBrains Mono, monospace" font-size="14">2. adr-002-sqlite.md</text>
+  <text x="820" y="378" fill="#647084" font-family="JetBrains Mono, monospace" font-size="14">3. conflict-free-sync.md</text>
+  <line x1="820" y1="410" x2="1090" y2="410" stroke="#252B36" stroke-width="1"/>
+  <text x="820" y="446" fill="#F5F4EF" font-family="JetBrains Mono, monospace" font-size="15">gitleaks: 0 secrets</text>
+  <text x="820" y="476" fill="#9BA3B4" font-family="JetBrains Mono, monospace" font-size="14">MIT open-core · local-first</text>
+</svg>

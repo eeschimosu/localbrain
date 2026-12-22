@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/eeschimosu/localbrain/security/advisories/new
+    about: Privately report security issues (path confinement, secret scanning, MCP auth)
+  - name: Live Interactive Demo & Docs
+    url: https://localbrain.anvilwolf.com
+    about: Try LocalBrain hybrid search, supersession time-travel, and read-only HTTP MCP live

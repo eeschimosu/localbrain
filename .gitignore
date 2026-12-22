@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build & caches
+dist/
+.astro/
+.vite/
+.wrangler/
+.cloudflare/
+.pytest_cache/
+.cache/
+*.db
+*.db-shm
+*.db-wal
+*.sock
+
+# Test artifacts
+test-results/
+playwright-report/
+e2e/screenshots/
+
+# OS & editor
+.DS_Store
+*.swp
+.env
+.env.*
+!.env.example

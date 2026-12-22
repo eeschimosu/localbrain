@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { handleWorkerRequest, resetRateLimiter } from "./index.ts";
+
+const emptyEnv = {};
+
+describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)", () => {
+  beforeEach(() => {
+    resetRateLimiter();
+  });
+
+  it("serves robots.txt, sitemap.xml, and llms.txt with exact content types", async () => {
+    const robots = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/robots.txt"),
+      emptyEnv,
+    );
+    expect(robots.status).toBe(200);
+    expect(robots.headers.get("content-type")).toContain("text/plain");
+    expect(await robots.text()).toContain("Sitemap: https://localbrain.anvilwolf.com/sitemap.xml");
+
+    const sitemap = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/sitemap.xml"),
+      emptyEnv,
+    );
+    expect(sitemap.status).toBe(200);
+    expect(sitemap.headers.get("content-type")).toContain("application/xml");
+    expect(await sitemap.text()).toContain("<loc>https://localbrain.anvilwolf.com/</loc>");
+
+    const llms = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/llms.txt"),
+      emptyEnv,
+    );
+    expect(llms.status).toBe(200);
+    expect(llms.headers.get("content-type")).toContain("text/markdown");
+    const llmsBody = await llms.text();
+    expect(llmsBody).toContain("POST https://localbrain.anvilwolf.com/mcp");
+    expect(llmsBody).toContain("https://localbrain.anvilwolf.com/openapi.json");
+
+    const headLlms = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/llms.txt", { method: "HEAD" }),
+      emptyEnv,
+    );
+    expect(headLlms.status).toBe(200);
+    expect(headLlms.headers.get("content-type")).toContain("text/markdown");
+
+    const headOpenApi = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/openapi.json", { method: "HEAD" }),
+      emptyEnv,
+    );
+    expect(headOpenApi.status).toBe(200);
+    expect(headOpenApi.headers.get("content-type")).toContain("application/json");
+  });
+
+  it("serves OpenAPI 3.1 at /openapi.json and /api/openapi.json plus /.well-known/mcp.json", async () => {
+    for (const path of ["/openapi.json", "/api/openapi.json"]) {
+      const res = await handleWorkerRequest(
+        new Request(`https://localbrain.anvilwolf.com${path}`),
+        emptyEnv,
+      );
+      expect(res.status).toBe(200);
+      const spec = (await res.json()) as { openapi: string; paths: Record<string, unknown> };
+      expect(spec.openapi).toBe("3.1.0");
+      expect(spec.paths["/mcp"]).toBeDefined();
+      expect(spec.paths["/api/demo/search"]).toBeDefined();
+    }
+
+    const manifest = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/.well-known/mcp.json"),
+      emptyEnv,
+    );
+    expect(manifest.status).toBe(200);
+    const data = (await manifest.json()) as {
+      readonly: boolean;
+      tools: string[];
+      transport: { endpoint: string };
+    };
+    expect(data.readonly).toBe(true);
+    expect(data.tools).toEqual(["search", "get", "graph"]);
+    expect(data.transport.endpoint).toBe("https://localbrain.anvilwolf.com/mcp");
+  });
+
+  it("handles Streamable HTTP MCP JSON-RPC lifecycle and read-only tools", async () => {
+    const init = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
+      }),
+      emptyEnv,
+    );
+    expect(init.status).toBe(200);
+    const initJson = (await init.json()) as { result: { serverInfo: { name: string } } };
+    expect(initJson.result.serverInfo.name).toBe("localbrain-demo");
+
+    const search = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "search",
+            arguments: { query: "hosted vector database", as_of: "2026-09-01" },
+          },
+        }),
+      }),
+      emptyEnv,
+    );
+    const searchJson = (await search.json()) as {
+      result: { content: Array<{ text: string }>; isError: boolean };
+    };
+    expect(searchJson.result.isError).toBe(false);
+    const payload = JSON.parse(searchJson.result.content[0]!.text) as {
+      hits: Array<{ path: string }>;
+    };
+    expect(payload.hits[0]?.path).toBe("wiki/decisions/adr-001-cloud-vector-db.md");
+
+    // Path traversal blocked on get
+    const badGet = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "get", arguments: { path: "../etc/passwd" } },
+        }),
+      }),
+      emptyEnv,
+    );
+    const badGetJson = (await badGet.json()) as { result: { isError: boolean } };
+    expect(badGetJson.result.isError).toBe(true);
+  });
+
+  it("enforces per-IP rate limiting (429 Too Many Requests) on /mcp", async () => {
+    const req = () =>
+      new Request("https://localbrain.anvilwolf.com/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      });
+
+    const r1 = await handleWorkerRequest(req(), emptyEnv, 2);
+    const r2 = await handleWorkerRequest(req(), emptyEnv, 2);
+    const r3 = await handleWorkerRequest(req(), emptyEnv, 2);
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect(r3.status).toBe(429);
+    expect(r3.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("returns JSON 404 for unknown /api/* paths", async () => {
+    const res = await handleWorkerRequest(
+      new Request("https://localbrain.anvilwolf.com/api/__nonexistent__"),
+      emptyEnv,
+    );
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({ error: "Not found" });
+  });
+
+  it("supports env-driven SITE_URL override for upcoming getlocalbrain.com domain swap", async () => {
+    const env = { SITE_URL: "https://getlocalbrain.com" };
+    const robots = await handleWorkerRequest(
+      new Request("https://getlocalbrain.com/robots.txt"),
+      env,
+    );
+    expect(await robots.text()).toContain("Sitemap: https://getlocalbrain.com/sitemap.xml");
+    const manifest = await handleWorkerRequest(
+      new Request("https://getlocalbrain.com/.well-known/mcp.json"),
+      env,
+    );
+    const data = (await manifest.json()) as { transport: { endpoint: string } };
+    expect(data.transport.endpoint).toBe("https://getlocalbrain.com/mcp");
+  });
+});

@@ -1,0 +1,601 @@
+{
+  "engine_version": "0.1.0",
+  "recorded_from": "packages/engine/src/localbrain/index.py",
+  "bench_p50_100_ms": 7.6,
+  "bench_p50_1000_ms": 33.86,
+  "graph": {
+    "nodes": [
+      {
+        "id": "memory/preferences-typescript-toolchain.md",
+        "title": "TypeScript 7, pnpm 12, and Oxc Toolchain Preferences",
+        "scope": "memory",
+        "status": "active",
+        "updated": "2026-12-10",
+        "superseded_by": null,
+        "tags": ["typescript", "pnpm", "oxlint", "oxfmt", "vitest"]
+      },
+      {
+        "id": "memory/tasks/macos-menubar-companion.md",
+        "title": "Ship macOS Menu-Bar and iOS Companion App",
+        "scope": "tasks",
+        "status": "open",
+        "updated": "2026-12-15",
+        "superseded_by": null,
+        "tags": ["swift", "macos", "ios", "companion"]
+      },
+      {
+        "id": "memory/tasks/onnx-model-downloader.md",
+        "title": "Add SHA-256 Verified ONNX Model Bootstrapper",
+        "scope": "tasks",
+        "status": "open",
+        "updated": "2026-12-12",
+        "superseded_by": null,
+        "tags": ["onnx", "embeddings", "cli", "security"]
+      },
+      {
+        "id": "wiki/architecture/conflict-free-git-sync.md",
+        "title": "Conflict-Free Multi-Machine Git Sync",
+        "scope": "wiki",
+        "status": "active",
+        "updated": "2026-11-22",
+        "superseded_by": null,
+        "tags": ["git", "sync", "merge-driver", "multi-machine"]
+      },
+      {
+        "id": "wiki/architecture/storage-engine.md",
+        "title": "Hybrid SQLite FTS5 and ONNX Retrieval",
+        "scope": "wiki",
+        "status": "active",
+        "updated": "2026-11-18",
+        "superseded_by": null,
+        "tags": ["sqlite", "fts5", "onnx", "retrieval", "architecture"]
+      },
+      {
+        "id": "wiki/decisions/adr-001-cloud-vector-db.md",
+        "title": "ADR-001 Hosted Vector Database for Agent Memory",
+        "scope": "wiki",
+        "status": "superseded",
+        "updated": "2026-08-14",
+        "superseded_by": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+        "tags": ["adr", "vectors", "cloud", "deprecated"]
+      },
+      {
+        "id": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+        "title": "ADR-002 Local SQLite FTS5 and ONNX Hybrid Index",
+        "scope": "wiki",
+        "status": "active",
+        "updated": "2026-10-02",
+        "superseded_by": null,
+        "tags": ["adr", "sqlite", "fts5", "onnx", "local-first"]
+      },
+      {
+        "id": "wiki/guides/deployment-targets.md",
+        "title": "Deployment Targets and Cloudflare Workers Staging",
+        "scope": "wiki",
+        "status": "active",
+        "updated": "2026-12-05",
+        "superseded_by": null,
+        "tags": ["cloudflare", "wrangler", "astro", "deployment"]
+      },
+      {
+        "id": "wiki/guides/harness-setup.md",
+        "title": "Connecting Claude Code, Codex, Gemini, and T3 Code",
+        "scope": "wiki",
+        "status": "active",
+        "updated": "2026-12-01",
+        "superseded_by": null,
+        "tags": ["mcp", "claude", "codex", "gemini", "t3", "onboarding"]
+      },
+      {
+        "id": "wiki/security/mcp-security-boundaries.md",
+        "title": "MCP Security Boundaries and Symlink Confinement",
+        "scope": "wiki",
+        "status": "active",
+        "updated": "2026-11-26",
+        "superseded_by": null,
+        "tags": ["mcp", "security", "sandbox", "symlinks"]
+      },
+      {
+        "id": "wiki/security/secret-scanning-guard.md",
+        "title": "Pre-Push Secret Scanning Guard",
+        "scope": "wiki",
+        "status": "active",
+        "updated": "2026-11-24",
+        "superseded_by": null,
+        "tags": ["security", "gitleaks", "secrets", "privacy"]
+      }
+    ],
+    "edges": [
+      {
+        "source": "memory/tasks/macos-menubar-companion.md",
+        "target": "wiki/security/mcp-security-boundaries.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "memory/tasks/macos-menubar-companion.md",
+        "target": "wiki/architecture/storage-engine.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/architecture/conflict-free-git-sync.md",
+        "target": "wiki/security/secret-scanning-guard.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/architecture/storage-engine.md",
+        "target": "wiki/architecture/conflict-free-git-sync.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/architecture/storage-engine.md",
+        "target": "wiki/security/mcp-security-boundaries.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/decisions/adr-001-cloud-vector-db.md",
+        "target": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+        "target": "wiki/architecture/storage-engine.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+        "target": "wiki/decisions/adr-001-cloud-vector-db.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/guides/harness-setup.md",
+        "target": "wiki/security/mcp-security-boundaries.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/security/mcp-security-boundaries.md",
+        "target": "wiki/security/secret-scanning-guard.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/security/mcp-security-boundaries.md",
+        "target": "wiki/architecture/storage-engine.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/security/secret-scanning-guard.md",
+        "target": "wiki/security/mcp-security-boundaries.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/security/secret-scanning-guard.md",
+        "target": "wiki/architecture/conflict-free-git-sync.md",
+        "kind": "wikilink"
+      },
+      {
+        "source": "wiki/decisions/adr-001-cloud-vector-db.md",
+        "target": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+        "kind": "supersedes"
+      }
+    ]
+  },
+  "snapshots": {
+    "hosted vector database|hybrid|": {
+      "query": "hosted vector database",
+      "mode": "hybrid",
+      "as_of": null,
+      "elapsed_ms": 2.01,
+      "bm25_candidates": 4,
+      "vec_candidates": 1,
+      "fused_candidates": 4,
+      "hits": [
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "line": 14,
+          "title": "ADR-002 Local SQLite FTS5 and ONNX Hybrid Index",
+          "scope": "wiki",
+          "updated": "2026-10-02",
+          "score": 0.07432,
+          "arms": ["bm25", "successor"],
+          "superseded_by": null,
+          "snippet": "We retired the hosted vector database in favor of a local-first SQLite FTS5 + ONNX hybrid index over plain"
+        },
+        {
+          "path": "wiki/decisions/adr-001-cloud-vector-db.md",
+          "line": 13,
+          "title": "ADR-001 Hosted Vector Database for Agent Memory",
+          "scope": "wiki",
+          "updated": "2026-08-14",
+          "score": 0.06147,
+          "arms": ["bm25", "vec"],
+          "superseded_by": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "snippet": "# ADR-001 Hosted Vector Database for Agent Memory"
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "line": 14,
+          "title": "Conflict-Free Multi-Machine Git Sync",
+          "scope": "wiki",
+          "updated": "2026-11-22",
+          "score": 0.0314,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Running coding agents on a laptop and a headless Linux workstation simultaneously creates concurrent edits"
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "line": 15,
+          "title": "Hybrid SQLite FTS5 and ONNX Retrieval",
+          "scope": "wiki",
+          "updated": "2026-11-18",
+          "score": 0.03068,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "disposable SQLite index under `~/.cache/localbrain/` so database binaries never pollute git history."
+        }
+      ]
+    },
+    "hosted vector database|bm25|": {
+      "query": "hosted vector database",
+      "mode": "bm25",
+      "as_of": null,
+      "elapsed_ms": 1.47,
+      "bm25_candidates": 4,
+      "vec_candidates": 0,
+      "fused_candidates": 4,
+      "hits": [
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "line": 14,
+          "title": "ADR-002 Local SQLite FTS5 and ONNX Hybrid Index",
+          "scope": "wiki",
+          "updated": "2026-10-02",
+          "score": 0.04993,
+          "arms": ["bm25", "successor"],
+          "superseded_by": null,
+          "snippet": "We retired the hosted vector database in favor of a local-first SQLite FTS5 + ONNX hybrid index over plain"
+        },
+        {
+          "path": "wiki/decisions/adr-001-cloud-vector-db.md",
+          "line": 13,
+          "title": "ADR-001 Hosted Vector Database for Agent Memory",
+          "scope": "wiki",
+          "updated": "2026-08-14",
+          "score": 0.04074,
+          "arms": ["bm25"],
+          "superseded_by": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "snippet": "# ADR-001 Hosted Vector Database for Agent Memory"
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "line": 14,
+          "title": "Conflict-Free Multi-Machine Git Sync",
+          "scope": "wiki",
+          "updated": "2026-11-22",
+          "score": 0.0314,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Running coding agents on a laptop and a headless Linux workstation simultaneously creates concurrent edits"
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "line": 15,
+          "title": "Hybrid SQLite FTS5 and ONNX Retrieval",
+          "scope": "wiki",
+          "updated": "2026-11-18",
+          "score": 0.03068,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "disposable SQLite index under `~/.cache/localbrain/` so database binaries never pollute git history."
+        }
+      ]
+    },
+    "hosted vector database|hybrid|2026-09-01": {
+      "query": "hosted vector database",
+      "mode": "hybrid",
+      "as_of": "2026-09-01",
+      "elapsed_ms": 1.49,
+      "bm25_candidates": 1,
+      "vec_candidates": 1,
+      "fused_candidates": 1,
+      "hits": [
+        {
+          "path": "wiki/decisions/adr-001-cloud-vector-db.md",
+          "line": 13,
+          "title": "ADR-001 Hosted Vector Database for Agent Memory",
+          "scope": "wiki",
+          "updated": "2026-08-14",
+          "score": 0.07232,
+          "arms": ["bm25", "vec"],
+          "superseded_by": null,
+          "snippet": "# ADR-001 Hosted Vector Database for Agent Memory"
+        }
+      ]
+    },
+    "hosted vector database|bm25|2026-09-01": {
+      "query": "hosted vector database",
+      "mode": "bm25",
+      "as_of": "2026-09-01",
+      "elapsed_ms": 1.05,
+      "bm25_candidates": 1,
+      "vec_candidates": 0,
+      "fused_candidates": 1,
+      "hits": [
+        {
+          "path": "wiki/decisions/adr-001-cloud-vector-db.md",
+          "line": 13,
+          "title": "ADR-001 Hosted Vector Database for Agent Memory",
+          "scope": "wiki",
+          "updated": "2026-08-14",
+          "score": 0.04793,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "# ADR-001 Hosted Vector Database for Agent Memory"
+        }
+      ]
+    },
+    "gitleaks secret|hybrid|": {
+      "query": "gitleaks secret",
+      "mode": "hybrid",
+      "as_of": null,
+      "elapsed_ms": 1.57,
+      "bm25_candidates": 2,
+      "vec_candidates": 1,
+      "fused_candidates": 2,
+      "hits": [
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "line": 12,
+          "title": "Pre-Push Secret Scanning Guard",
+          "scope": "wiki",
+          "updated": "2026-11-24",
+          "score": 0.05732,
+          "arms": ["bm25", "vec"],
+          "superseded_by": null,
+          "snippet": "# Pre-Push Secret Scanning Guard"
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "line": 22,
+          "title": "Conflict-Free Multi-Machine Git Sync",
+          "scope": "wiki",
+          "updated": "2026-11-22",
+          "score": 0.03214,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Before every commit or push, [[secret-scanning-guard]] scans all modified files with regex rules and `gitleaks`."
+        }
+      ]
+    },
+    "gitleaks secret|bm25|": {
+      "query": "gitleaks secret",
+      "mode": "bm25",
+      "as_of": null,
+      "elapsed_ms": 1.09,
+      "bm25_candidates": 2,
+      "vec_candidates": 0,
+      "fused_candidates": 2,
+      "hits": [
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "line": 12,
+          "title": "Pre-Push Secret Scanning Guard",
+          "scope": "wiki",
+          "updated": "2026-11-24",
+          "score": 0.03293,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "# Pre-Push Secret Scanning Guard"
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "line": 22,
+          "title": "Conflict-Free Multi-Machine Git Sync",
+          "scope": "wiki",
+          "updated": "2026-11-22",
+          "score": 0.03214,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Before every commit or push, [[secret-scanning-guard]] scans all modified files with regex rules and `gitleaks`."
+        }
+      ]
+    },
+    "merge-lines sync|hybrid|": {
+      "query": "merge-lines sync",
+      "mode": "hybrid",
+      "as_of": null,
+      "elapsed_ms": 1.88,
+      "bm25_candidates": 6,
+      "vec_candidates": 1,
+      "fused_candidates": 6,
+      "hits": [
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "line": 15,
+          "title": "Conflict-Free Multi-Machine Git Sync",
+          "scope": "wiki",
+          "updated": "2026-11-22",
+          "score": 0.05732,
+          "arms": ["bm25", "vec"],
+          "superseded_by": null,
+          "snippet": "to `MEMORY.md` and task checklists. Standard `merge=union` resurrects deleted lines during refactors."
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "line": 17,
+          "title": "Hybrid SQLite FTS5 and ONNX Retrieval",
+          "scope": "wiki",
+          "updated": "2026-11-18",
+          "score": 0.03214,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Retrieval runs two parallel arms and merges them via Reciprocal Rank Fusion (RRF):"
+        },
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "line": 18,
+          "title": "Pre-Push Secret Scanning Guard",
+          "scope": "wiki",
+          "updated": "2026-11-24",
+          "score": 0.0314,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "2. **Git sync pre-commit/pre-push gate**: runs both built-in token regexes and the `gitleaks` binary across every dirty file before creating a commit."
+        },
+        {
+          "path": "wiki/guides/deployment-targets.md",
+          "line": 14,
+          "title": "Deployment Targets and Cloudflare Workers Staging",
+          "scope": "wiki",
+          "updated": "2026-12-05",
+          "score": 0.03068,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "The core memory vault stays strictly local and git-synced. Only the public documentation and interactive"
+        },
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "line": 16,
+          "title": "Ship macOS Menu-Bar and iOS Companion App",
+          "scope": "tasks",
+          "updated": "2026-12-15",
+          "score": 0.03,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Give macOS users instant menu-bar visibility into git sync health, embedder daemon status, and `Cmd+Shift+B` hybrid recall."
+        },
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "line": 15,
+          "title": "ADR-002 Local SQLite FTS5 and ONNX Hybrid Index",
+          "scope": "wiki",
+          "updated": "2026-10-02",
+          "score": 0.02935,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Markdown files synced via git."
+        }
+      ]
+    },
+    "merge-lines sync|bm25|": {
+      "query": "merge-lines sync",
+      "mode": "bm25",
+      "as_of": null,
+      "elapsed_ms": 1.52,
+      "bm25_candidates": 6,
+      "vec_candidates": 0,
+      "fused_candidates": 6,
+      "hits": [
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "line": 15,
+          "title": "Conflict-Free Multi-Machine Git Sync",
+          "scope": "wiki",
+          "updated": "2026-11-22",
+          "score": 0.03293,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "to `MEMORY.md` and task checklists. Standard `merge=union` resurrects deleted lines during refactors."
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "line": 17,
+          "title": "Hybrid SQLite FTS5 and ONNX Retrieval",
+          "scope": "wiki",
+          "updated": "2026-11-18",
+          "score": 0.03214,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Retrieval runs two parallel arms and merges them via Reciprocal Rank Fusion (RRF):"
+        },
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "line": 18,
+          "title": "Pre-Push Secret Scanning Guard",
+          "scope": "wiki",
+          "updated": "2026-11-24",
+          "score": 0.0314,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "2. **Git sync pre-commit/pre-push gate**: runs both built-in token regexes and the `gitleaks` binary across every dirty file before creating a commit."
+        },
+        {
+          "path": "wiki/guides/deployment-targets.md",
+          "line": 14,
+          "title": "Deployment Targets and Cloudflare Workers Staging",
+          "scope": "wiki",
+          "updated": "2026-12-05",
+          "score": 0.03068,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "The core memory vault stays strictly local and git-synced. Only the public documentation and interactive"
+        },
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "line": 16,
+          "title": "Ship macOS Menu-Bar and iOS Companion App",
+          "scope": "tasks",
+          "updated": "2026-12-15",
+          "score": 0.03,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Give macOS users instant menu-bar visibility into git sync health, embedder daemon status, and `Cmd+Shift+B` hybrid recall."
+        },
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "line": 15,
+          "title": "ADR-002 Local SQLite FTS5 and ONNX Hybrid Index",
+          "scope": "wiki",
+          "updated": "2026-10-02",
+          "score": 0.02935,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Markdown files synced via git."
+        }
+      ]
+    },
+    "swiftui menubar|hybrid|": {
+      "query": "swiftui menubar",
+      "mode": "hybrid",
+      "as_of": null,
+      "elapsed_ms": 1.41,
+      "bm25_candidates": 1,
+      "vec_candidates": 0,
+      "fused_candidates": 1,
+      "hits": [
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "line": 16,
+          "title": "Ship macOS Menu-Bar and iOS Companion App",
+          "scope": "tasks",
+          "updated": "2026-12-15",
+          "score": 0.03293,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Give macOS users instant menu-bar visibility into git sync health, embedder daemon status, and `Cmd+Shift+B` hybrid recall."
+        }
+      ]
+    },
+    "swiftui menubar|bm25|": {
+      "query": "swiftui menubar",
+      "mode": "bm25",
+      "as_of": null,
+      "elapsed_ms": 0.98,
+      "bm25_candidates": 1,
+      "vec_candidates": 0,
+      "fused_candidates": 1,
+      "hits": [
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "line": 16,
+          "title": "Ship macOS Menu-Bar and iOS Companion App",
+          "scope": "tasks",
+          "updated": "2026-12-15",
+          "score": 0.03293,
+          "arms": ["bm25"],
+          "superseded_by": null,
+          "snippet": "Give macOS users instant menu-bar visibility into git sync health, embedder daemon status, and `Cmd+Shift+B` hybrid recall."
+        }
+      ]
+    }
+  }
+}

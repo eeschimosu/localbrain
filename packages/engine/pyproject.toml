@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "localbrain"
+version = "0.1.0"
+description = "Local-first, git-synced AI memory appliance with SQLite FTS5, ONNX hybrid search, gitleaks guard, and MCP server."
+readme = "../../README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+keywords = ["ai", "memory", "mcp", "sqlite", "fts5", "onnx", "git", "local-first"]
+dependencies = []
+
+[project.optional-dependencies]
+embeddings = [
+  "onnxruntime>=1.20.0",
+  "tokenizers>=0.20.0",
+  "numpy>=2.0.0",
+]
+dev = [
+  "pytest>=8.3.0",
+]
+
+[project.scripts]
+localbrain = "localbrain.cli:main"
+localbrain-mcp = "localbrain.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

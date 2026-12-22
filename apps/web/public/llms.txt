@@ -1,0 +1,42 @@
+# LocalBrain
+
+> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Codex, Gemini, and T3 Code in under 15 ms locally with mandatory gitleaks secret scanning and zero cloud lock-in.
+
+## Quick Start (Local CLI)
+
+- Install and initialize a local vault: `npx localbrain init ~/brain` (also `brew install localbrain`, `nix run github:localbrain/localbrain`, `uvx localbrain`)
+- Hybrid search (supersession-aware): `localbrain --root ~/brain search "hosted vector database"`
+- Time-travel supersession query: `localbrain --root ~/brain search "hosted vector database" --as-of 2026-09-01`
+- Connect all 4 coding harnesses: `localbrain --root ~/brain connect --harness all`
+- Run the local MCP server (stdio): `localbrain-mcp --root ~/brain` (supports `--scope full|thin`, `--readonly`, and `--http` with DNS-rebinding Host guard + optional Bearer token)
+- Conflict-free multi-machine git sync: `localbrain --root ~/brain sync push` (`merge=lines` 3-way merge driver + pre-push `gitleaks` guard)
+
+## Live Web Agent & API Surface
+
+- Homepage & Interactive Playground: https://localbrain.anvilwolf.com/
+- Live Read-Only Demo Streamable HTTP MCP Endpoint: `POST https://localbrain.anvilwolf.com/mcp`
+- MCP Discovery Manifest: https://localbrain.anvilwolf.com/.well-known/mcp.json
+- OpenAPI 3.1 Specification: https://localbrain.anvilwolf.com/openapi.json (alias: https://localbrain.anvilwolf.com/api/openapi.json)
+- Demo REST API:
+  - `GET https://localbrain.anvilwolf.com/api/demo/search?q=hosted+vector+database&mode=hybrid&as_of=2026-09-01`
+  - `GET https://localbrain.anvilwolf.com/api/demo/note?path=wiki/decisions/adr-002-local-sqlite-hybrid.md`
+  - `GET https://localbrain.anvilwolf.com/api/demo/graph`
+
+## Live Demo MCP Tools (`POST /mcp`)
+
+- `search`: Hybrid BM25 + semantic search with supersession promotion (`query`, optional `mode`: `hybrid`|`bm25`, optional `as_of`: `YYYY-MM-DD`).
+- `get`: Read a single synthetic engineering note from the public demo vault by relative `path`.
+- `graph`: Return all demo vault nodes and `[[wikilink]]` / `supersedes` edges.
+
+## Browser WebMCP Tools
+
+When visited in a WebMCP-enabled browser (`navigator.modelContext.registerTool`), the homepage registers:
+- `search_demo_vault`: Search the interactive playground and update results live.
+- `get_demo_note`: Select and inspect a specific note in the playground.
+- `inspect_knowledge_graph`: Switch to the knowledge graph view and return structured nodes and edges.
+
+## Security & Open-Core Posture
+
+- License: MIT Open Core (`$0` forever for CLI, SQLite FTS5 + ONNX engine, git sync, MCP server, and local Hono + React Explorer).
+- Privacy: Zero private data on this demo endpoint; local vaults never upload notes to third-party SaaS and scan every write with `gitleaks` + built-in token rules.
+- Repository: https://github.com/eeschimosu/localbrain

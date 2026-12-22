@@ -1,0 +1,1374 @@
+---
+import { SITE_URL } from "../config/site";
+import DiffRows from "../components/DiffRows.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import { ENGINE_SNAPSHOT_DATA } from "../data/demoCorpus";
+import { MERGE_DEMO, parseHunks, SUPERSESSION, VAULT_NOTES, type DiffRow } from "../data/vaultNotes";
+import Layout from "../layouts/Layout.astro";
+import "../styles/global.css";
+
+const canonicalUrl = `${SITE_URL}/`;
+const routeSnap = ENGINE_SNAPSHOT_DATA.snapshots["hosted vector database|hybrid|"];
+const topHit = routeSnap?.hits[0];
+const topHitLine = topHit?.line ?? 14;
+const bm25Count = routeSnap?.bm25_candidates ?? 4;
+const vecCount = routeSnap?.vec_candidates ?? 1;
+const fusedCount = routeSnap?.fused_candidates ?? 4;
+
+const INSTALL = [
+  {
+    name: "uvx",
+    cmd: "uvx --from git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine localbrain init ~/brain",
+  },
+  { name: "nix", cmd: "nix run github:eeschimosu/localbrain -- init ~/brain" },
+  {
+    name: "npx",
+    cmd: "git clone https://github.com/eeschimosu/localbrain && cd localbrain && npx ./packages/cli init ~/brain",
+  },
+  { name: "brew", cmd: "brew install --build-from-source packaging/homebrew/localbrain.rb" },
+] as const;
+const breakable = (cmd: string) => cmd.replace(/([/#=])(?=\w)/g, "$1<wbr>").replace(/&(?!\w+;)/g, "&amp;");
+
+// Hero commit: the frontmatter hunk of adr-001, then the lines of adr-002 that matter for recall
+const oldRows = parseHunks(SUPERSESSION.diff_old)[0] ?? [];
+const adrNew = (VAULT_NOTES["wiki/decisions/adr-002-local-sqlite-hybrid.md"] ?? "").split("\n");
+const newRows = [2, 4, topHitLine].map(
+  (n): DiffRow => ({ kind: "add", line: n, text: adrNew[n - 1] ?? "" }),
+);
+const [oldStat, newStat] = SUPERSESSION.stat.map((row) => row.split("\t"));
+
+// benchmarks/run_bench.py, SQLite WAL, hashed-256 vectors
+const BENCH = [
+  { notes: "100", p50: 7.6, p95: "9.84", bm25: "5.33", build: "104 ms" },
+  { notes: "500", p50: 21.5, p95: "25.27", bm25: "9.00", build: "557 ms" },
+  { notes: "1,000", p50: 33.86, p95: "41.37", bm25: "10.68", build: "1.20 s" },
+];
+
+const faqItems = [
+  {
+    q: "Does LocalBrain ever upload my Markdown notes to a cloud service?",
+    a: "No. Your Markdown files stay in your own git repository, and the SQLite FTS5 plus vector index lives locally in ~/.cache/localbrain outside git. You choose your own git remotes (GitHub, private bare repo, or Tailscale LAN).",
+  },
+  {
+    q: "Which AI coding agents work with LocalBrain?",
+    a: "Claude Code, OpenAI Codex, Gemini / Antigravity, and T3 Code all connect to the exact same local MCP server via one command: localbrain connect --harness all.",
+  },
+  {
+    q: "How does LocalBrain prevent merge conflicts and secret leaks across machines?",
+    a: "LocalBrain installs a line-level 3-way git merge driver (merge=lines) that keeps deleted lines deleted while preserving concurrent additions, writes conflict sidecars instead of merge markers, and runs built-in token rules plus gitleaks before every commit, push, or MCP proposal.",
+  },
+  {
+    q: "Can AI agents query the public demo vault directly over HTTP?",
+    a: "Yes. Agents can discover the read-only public demo via /.well-known/mcp.json, /openapi.json, or /llms.txt and call POST /mcp with search, get, and graph tools against our synthetic engineering vault.",
+  },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "LocalBrain",
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "macOS, Linux",
+      softwareVersion: ENGINE_SNAPSHOT_DATA.engine_version,
+      url: canonicalUrl,
+      downloadUrl: "https://github.com/eeschimosu/localbrain",
+      license: "https://opensource.org/licenses/MIT",
+      description:
+        "Plain Markdown in your git repo, recalled by Claude Code, Codex, Gemini and T3 Code in 34 ms across 1,000 notes. SQLite FTS5 + ONNX hybrid search, supersession ranking, gitleaks pre-push guard, and MCP server.",
+      featureList: [
+        "33.86 ms p50 SQLite FTS5 + dense vector Reciprocal Rank Fusion across 1,000 notes",
+        "Multi-hop supersession-aware ranking and --as-of time-travel queries",
+        "Conflict-free merge=lines multi-machine git sync",
+        "Pre-push gitleaks and built-in secret scanning guard",
+        "JSON-RPC 2.0 MCP server with symlink confinement, thin scope, and inbox quarantine",
+      ],
+      offers: [
+        {
+          "@type": "Offer",
+          name: "Open Core",
+          price: "0",
+          priceCurrency: "USD",
+        },
+      ],
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqItems.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.a,
+        },
+      })),
+    },
+  ],
+};
+---
+
+<Layout
+  title="LocalBrain: Local-First, Git-Synced AI Memory Appliance"
+  description="Plain Markdown in your git repo, recalled by Claude Code, Codex, Gemini and T3 Code in 34 ms across 1,000 notes. Nothing leaves your machine."
+  canonical={canonicalUrl}
+  jsonLd={jsonLd}
+>
+  <header class="site-header" id="site-header">
+    <div class="container header-row">
+      <a class="wordmark" href="#top" data-scroll-link>
+        <img src="/favicon.svg" alt="" width="30" height="30" />
+        <span>localbrain</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#workbench" data-scroll-link>Playground</a>
+        <a href="#route" data-scroll-link>Query trace</a>
+        <a href="#sync" data-scroll-link>Sync</a>
+        <a href="#harnesses" data-scroll-link>Connect</a>
+        <a href="#benchmarks" data-scroll-link>Benchmarks</a>
+        <a href="https://github.com/eeschimosu/localbrain" target="_blank" rel="noreferrer">GitHub</a>
+      </nav>
+      <div class="header-actions">
+        <ThemeToggle />
+        <button type="button" class="btn btn--ink" id="header-copy-install">Copy install</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="install">
+      <div class="container hero-grid">
+        <div>
+          <h1 class="hero-title">
+            One local brain<br /> for <span class="wl"><span aria-hidden="true">[[</span>every agent<span aria-hidden="true">]]</span></span>
+          </h1>
+          <p class="hero-sub">
+            Plain Markdown in your own git repo, recalled by Claude Code, Codex, Gemini and T3 Code in 34 ms across
+            1,000 notes. No account and no hosted database.
+          </p>
+
+          <div class="install">
+            <div class="seg" role="group" aria-label="Install method" id="install-switcher">
+              {
+                INSTALL.map((m, i) => (
+                  <button type="button" data-cmd={m.cmd} aria-pressed={i === 0 ? "true" : "false"}>
+                    {m.name}
+                  </button>
+                ))
+              }
+            </div>
+            <div class="install-bar">
+              <code class="install-cmd">
+                <span class="install-prompt" aria-hidden="true">$</span><span id="install-text" set:html={breakable(INSTALL[0].cmd)} />
+              </code>
+              <button type="button" class="btn" id="copy-install">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <figure class="sheet commit" aria-label="Git commit in which one decision supersedes another">
+          <div class="commit__head">
+            <span class="commit__sha">{SUPERSESSION.sha}</span>
+            <span>{SUPERSESSION.subject}</span>
+            <time datetime={SUPERSESSION.date}>{SUPERSESSION.date}</time>
+          </div>
+          <div class="sheet__file">
+            <span>decisions/adr-001-cloud-vector-db.md</span>
+            <span class="sheet__stat"><b>+{oldStat[0]}</b> <i>-{oldStat[1]}</i></span>
+          </div>
+          <div class="sheet__body">
+            <DiffRows rows={oldRows} frontmatter />
+          </div>
+          <div class="sheet__file">
+            <span>decisions/adr-002-local-sqlite-hybrid.md</span>
+            <span class="sheet__stat"><b>+{newStat[0]}</b></span>
+          </div>
+          <div class="sheet__body">
+            <DiffRows rows={newRows} frontmatter />
+          </div>
+          <figcaption class="commit__foot">
+            Search for the hosted vector database today and the agent gets <code>adr-002:{topHitLine}</code>. The old
+            decision stays in history, marked as replaced.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="workbench" aria-labelledby="workbench-title">
+      <div class="container">
+        <h2 class="sr-only" id="workbench-title">Playground: search the sample vault</h2>
+        <div class="workbench">
+          <div class="wb-bar">
+            <div class="wb-search">
+              <input
+                type="search"
+                class="wb-input"
+                id="demo-query"
+                value="hosted vector database"
+                placeholder="Search the sample vault"
+                aria-label="Search the sample vault"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <span class="wb-latency" id="demo-latency">{routeSnap?.elapsed_ms.toFixed(2)} ms</span>
+            </div>
+            <div class="wb-controls">
+              <div class="seg" role="group" aria-label="Search mode" id="mode-switcher">
+                <button type="button" data-mode="hybrid" aria-pressed="true">Hybrid</button>
+                <button type="button" data-mode="bm25" aria-pressed="false">Keywords only</button>
+              </div>
+              <div class="seg" role="group" aria-label="Point in time" id="time-switcher">
+                <button type="button" data-asof="" aria-pressed="true">Today</button>
+                <button type="button" data-asof="2026-09-01" aria-pressed="false">As of 1 Sep 2026</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="wb-meta" id="preset-bar">
+            <button type="button" class="wb-preset" data-q="hosted vector database">hosted vector database</button>
+            <button type="button" class="wb-preset" data-q="gitleaks secret">gitleaks secret</button>
+            <button type="button" class="wb-preset" data-q="merge-lines sync">merge-lines sync</button>
+            <button type="button" class="wb-preset" data-q="swiftui menubar">swiftui menubar</button>
+            <span class="wb-source" id="demo-source-badge">Recorded from engine v0.1.0</span>
+            <button type="button" class="wb-cli" id="copy-as-cli">Copy as CLI</button>
+          </div>
+
+          <div class="wb-grid">
+            <div class="wb-results" id="demo-results" aria-live="polite"></div>
+            <div class="wb-note" id="demo-inspector"></div>
+            <div class="wb-side">
+              <div class="wb-side__head">
+                <div class="seg" role="group" aria-label="Side view" id="pane-switcher">
+                  <button type="button" data-pane="graph" aria-pressed="true">Graph</button>
+                  <button type="button" data-pane="mcp" aria-pressed="false">MCP call</button>
+                </div>
+              </div>
+              <svg
+                class="wb-svg"
+                id="demo-graph"
+                viewBox="0 0 360 350"
+                role="img"
+                aria-label="Graph of the sample vault: notes joined by wikilinks, with adr-001 superseded by adr-002"
+              ></svg>
+              <pre class="wb-mcp-trace" id="demo-mcp" hidden></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pinned stage: scrolling walks one recorded query through the engine -->
+    <section
+      class="route-stage"
+      id="route"
+      aria-labelledby="route-title"
+      data-bm25={String(bm25Count)}
+      data-vec={String(vecCount)}
+      data-fused={String(fusedCount)}
+      data-line={String(topHitLine)}
+    >
+      <div class="route-pin">
+        <div class="container route-canvas">
+          <div>
+            <h2 class="h2" id="route-title">How one query resolves</h2>
+            <p class="route-caption" id="route-caption">
+              The agent gets back adr-002-local-sqlite-hybrid.md:{topHitLine}. The superseded decision was skipped.
+            </p>
+          </div>
+
+          <dl class="hud">
+            <div>
+              <dt>Query</dt>
+              <dd id="hud-query">hosted vector database</dd>
+            </div>
+            <div>
+              <dt>Stage</dt>
+              <dd id="hud-stage">pointer returned</dd>
+            </div>
+            <div>
+              <dt>Candidates</dt>
+              <dd id="hud-candidates">{bm25Count} kw · {vecCount} vec → {fusedCount}</dd>
+            </div>
+            <div>
+              <dt>Top hit</dt>
+              <dd id="hud-hit">adr-002:{topHitLine}</dd>
+            </div>
+            <div>
+              <dt>p50, 100 notes</dt>
+              <dd id="hud-elapsed">7.60 ms</dd>
+            </div>
+          </dl>
+
+          <svg
+            class="route-svg route-svg--landscape"
+            viewBox="0 0 1200 400"
+            fill="none"
+            role="img"
+            aria-label="An agent's query goes through the MCP server, splits into keyword and vector search, is fused by rank, skips the superseded adr-001 for adr-002, and returns a path and line number."
+          >
+            <g class="route-ghost">
+              <path d="M180 200 L250 200" />
+              <path d="M400 200 C435 200 435 90 470 90" />
+              <path d="M400 200 C435 200 435 310 470 310" />
+              <path d="M620 90 C655 90 655 200 690 200" />
+              <path d="M620 310 C655 310 655 200 690 200" />
+              <path d="M790 200 C825 200 825 90 860 90" />
+              <path d="M1020 90 C1085 90 1085 140 1085 200" />
+              <path d="M1085 260 C1085 400 105 400 105 230" />
+            </g>
+            <g stroke-linecap="round">
+              <path class="route-leg" data-leg="req" pathLength="1" d="M180 200 L250 200" />
+              <path class="route-leg" data-leg="bm25" pathLength="1" d="M400 200 C435 200 435 90 470 90" />
+              <path class="route-leg" data-leg="vec" pathLength="1" d="M400 200 C435 200 435 310 470 310" />
+              <path class="route-leg" data-leg="fuseA" pathLength="1" d="M620 90 C655 90 655 200 690 200" />
+              <path class="route-leg" data-leg="fuseB" pathLength="1" d="M620 310 C655 310 655 200 690 200" />
+              <path class="route-leg" data-leg="old" pathLength="1" d="M790 200 C825 200 825 90 860 90" />
+              <path class="route-leg route-leg--accent" data-leg="hop" pathLength="1" d="M1020 90 C1085 90 1085 140 1085 200" />
+              <path class="route-leg route-leg--accent" data-leg="ret" pathLength="1" d="M1085 260 C1085 400 105 400 105 230" />
+            </g>
+            <g class="rn" data-at="0">
+              <rect x="30" y="170" width="150" height="60" rx="8" />
+              <text x="46" y="196">your agent</text>
+              <text x="46" y="216">asks a question</text>
+            </g>
+            <g class="rn" data-at="0.17">
+              <rect x="250" y="170" width="150" height="60" rx="8" />
+              <text x="266" y="196">localbrain-mcp</text>
+              <text x="266" y="216">stdio, localhost</text>
+            </g>
+            <g class="rn" data-at="0.34">
+              <rect x="470" y="60" width="150" height="60" rx="8" />
+              <text x="486" y="86">SQLite FTS5</text>
+              <text x="486" y="106">{bm25Count} keyword hits</text>
+            </g>
+            <g class="rn" data-at="0.34">
+              <rect x="470" y="280" width="150" height="60" rx="8" />
+              <text x="486" y="306">vectors</text>
+              <text x="486" y="326">{vecCount} meaning hit</text>
+            </g>
+            <g class="rn" data-at="0.5">
+              <rect x="690" y="170" width="100" height="60" rx="8" />
+              <text x="706" y="196">fuse</text>
+              <text x="706" y="216">RRF k=40</text>
+            </g>
+            <g class="rn rn--old" data-at="0.6">
+              <rect x="860" y="60" width="160" height="60" rx="8" />
+              <text x="876" y="86">adr-001</text>
+              <text x="876" y="106">superseded_by</text>
+            </g>
+            <path class="route-strike" data-strike="desktop" pathLength="1" d="M873 81 L943 81" />
+            <g class="rn rn--live" data-at="0.72">
+              <rect x="1000" y="200" width="170" height="60" rx="8" />
+              <text x="1016" y="226">adr-002</text>
+              <text x="1016" y="246">status: active</text>
+            </g>
+            <text class="route-return" x="600" y="391">returns a path and a line, not the whole page</text>
+            <circle class="rider" id="route-rider-desktop" r="6" transform="translate(105 230)" />
+          </svg>
+
+          <svg
+            class="route-svg route-svg--portrait"
+            viewBox="0 0 360 396"
+            fill="none"
+            role="img"
+            aria-label="An agent's query goes through the MCP server, splits into keyword and vector search, is fused by rank, skips the superseded adr-001 for adr-002, and returns a path and line number."
+          >
+            <g class="route-ghost">
+              <path d="M180 48 L180 84" />
+              <path d="M180 124 C180 146 88 142 88 164" />
+              <path d="M180 124 C180 146 272 142 272 164" />
+              <path d="M88 204 C88 226 180 222 180 244" />
+              <path d="M272 204 C272 226 180 222 180 244" />
+              <path d="M180 284 C180 310 86 306 86 332" />
+              <path d="M158 360 L202 360" />
+              <path d="M346 346 C364 300 364 28 250 28" />
+            </g>
+            <g stroke-linecap="round">
+              <path class="route-leg" data-mleg="req" pathLength="1" d="M180 48 L180 84" />
+              <path class="route-leg" data-mleg="bm25" pathLength="1" d="M180 124 C180 146 88 142 88 164" />
+              <path class="route-leg" data-mleg="vec" pathLength="1" d="M180 124 C180 146 272 142 272 164" />
+              <path class="route-leg" data-mleg="fuseA" pathLength="1" d="M88 204 C88 226 180 222 180 244" />
+              <path class="route-leg" data-mleg="fuseB" pathLength="1" d="M272 204 C272 226 180 222 180 244" />
+              <path class="route-leg" data-mleg="old" pathLength="1" d="M180 284 C180 310 86 306 86 332" />
+              <path class="route-leg route-leg--accent" data-mleg="hop" pathLength="1" d="M158 360 L202 360" />
+              <path class="route-leg route-leg--accent" data-mleg="ret" pathLength="1" d="M346 346 C364 300 364 28 250 28" />
+            </g>
+            <g class="rn" data-at="0">
+              <rect x="110" y="8" width="140" height="40" rx="8" />
+              <text x="180" y="33" text-anchor="middle">your agent</text>
+            </g>
+            <g class="rn" data-at="0.17">
+              <rect x="104" y="84" width="152" height="40" rx="8" />
+              <text x="180" y="109" text-anchor="middle">localbrain-mcp</text>
+            </g>
+            <g class="rn" data-at="0.34">
+              <rect x="18" y="164" width="140" height="40" rx="8" />
+              <text x="88" y="189" text-anchor="middle">SQLite FTS5</text>
+            </g>
+            <g class="rn" data-at="0.34">
+              <rect x="202" y="164" width="140" height="40" rx="8" />
+              <text x="272" y="189" text-anchor="middle">vectors</text>
+            </g>
+            <g class="rn" data-at="0.5">
+              <rect x="110" y="244" width="140" height="40" rx="8" />
+              <text x="180" y="269" text-anchor="middle">fuse, RRF</text>
+            </g>
+            <g class="rn rn--old" data-at="0.6">
+              <rect x="14" y="332" width="144" height="56" rx="8" />
+              <text x="28" y="356">adr-001</text>
+              <text x="28" y="376">superseded_by</text>
+            </g>
+            <path class="route-strike" data-strike="mobile" pathLength="1" d="M25 351 L95 351" />
+            <g class="rn rn--live" data-at="0.72">
+              <rect x="202" y="332" width="144" height="56" rx="8" />
+              <text x="216" y="356">adr-002</text>
+              <text x="216" y="376">status: active</text>
+            </g>
+            <circle class="rider" id="route-rider-mobile" r="6" transform="translate(250 28)" />
+          </svg>
+
+          <div class="step-bars" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div class="step-bar"><div class="step-bar__fill" data-bar={i} /></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="sync">
+      <div class="container">
+        <div class="band-head">
+          <h2 class="h2">Two machines, one file, no conflict markers</h2>
+          <p>
+            Agents on a laptop and a Linux box edit the same note. LocalBrain's merge driver keeps deleted lines
+            deleted and keeps every new line, so nobody resolves a diff by hand.
+          </p>
+        </div>
+
+        <figure class="merge" aria-label="Output of the merge=lines driver on MEMORY.md">
+          <div class="merge__sides">
+            <div class="sheet">
+              <div class="sheet__file"><span>MEMORY.md</span><span>macbook</span></div>
+              <div class="sheet__body"><DiffRows rows={MERGE_DEMO.ours} /></div>
+            </div>
+            <div class="sheet">
+              <div class="sheet__file"><span>MEMORY.md</span><span>linux-box</span></div>
+              <div class="sheet__body"><DiffRows rows={MERGE_DEMO.theirs} /></div>
+            </div>
+          </div>
+          <svg class="merge__join" viewBox="0 0 84 100" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <path d="M0 25 C50 25 34 50 84 50" />
+            <path d="M0 75 C50 75 34 50 84 50" />
+          </svg>
+          <div class="sheet merge__out">
+            <div class="sheet__file"><span>MEMORY.md</span><span>both, after sync</span></div>
+            <div class="sheet__body"><DiffRows rows={MERGE_DEMO.merged} /></div>
+          </div>
+        </figure>
+
+        <div class="split">
+          <ul class="md-list">
+            <li>
+              <strong>Secrets never leave the machine</strong>
+              Built-in token rules and gitleaks check every changed file and every agent proposal before a commit, and
+              refuse gitleaks:allow markers.
+            </li>
+            <li>
+              <strong>Push to more than one place</strong>
+              Send to GitHub and a bare repo on your LAN or Tailscale in one pass. If the internet drops, the local
+              remote still syncs.
+            </li>
+            <li>
+              <strong>Prose clashes become a file, not a marker</strong>
+              When git cannot settle a note, your version is saved beside it as a .conflict file for you to read later.
+            </li>
+          </ul>
+          <div class="term">
+            <div class="term__head">
+              <div class="seg" role="group" aria-label="Sync example" id="sync-switcher">
+                <button type="button" data-sim="merge" aria-pressed="true">Both edited</button>
+                <button type="button" data-sim="secret" aria-pressed="false">Secret found</button>
+                <button type="button" data-sim="failover" aria-pressed="false">Offline</button>
+              </div>
+            </div>
+            <pre class="term__out" id="sync-output"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="harnesses">
+      <div class="container">
+        <div class="band-head">
+          <h2 class="h2">The memory sits outside every model</h2>
+          <p>
+            Switch from Claude Code to Codex halfway through a task and the new agent reads the same notes. One command
+            writes the MCP config for each of them.
+          </p>
+        </div>
+
+        <ol class="flow">
+          <li><strong>your agents</strong>Claude Code, Codex, Gemini and T3 Code</li>
+          <li><strong>localbrain-mcp</strong>Reads stay inside the vault. Agent writes wait in inbox/.</li>
+          <li><strong>index</strong>SQLite FTS5 and vectors in ~/.cache. Delete it and it rebuilds.</li>
+          <li><strong>~/brain</strong>Your Markdown in git. The only copy that counts.</li>
+        </ol>
+
+        <div class="split">
+          <ul class="md-list">
+            <li>
+              <strong>Pointers before pages</strong>
+              Search returns a path and a line. The agent then reads only the lines it needs.
+            </li>
+            <li>
+              <strong>Proposals and task leases</strong>
+              Agent notes land in inbox/ with the client's name on them and stay out of search until you promote them.
+              Leases stop two agents from taking the same task.
+            </li>
+            <li>
+              <strong>A narrower view for remote clients</strong>
+              With <code class="flag">--scope thin</code>, private folders are hidden from search, get, links, where and recent.
+            </li>
+          </ul>
+          <div class="term">
+            <div class="term__head">
+              <div class="seg" role="group" aria-label="Agent" id="harness-switcher">
+                <button type="button" data-harness="claude" aria-pressed="true">Claude Code</button>
+                <button type="button" data-harness="codex" aria-pressed="false">Codex</button>
+                <button type="button" data-harness="gemini" aria-pressed="false">Gemini</button>
+                <button type="button" data-harness="t3" aria-pressed="false">T3 Code</button>
+              </div>
+            </div>
+            <pre class="term__out" id="harness-output"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="benchmarks">
+      <div class="container">
+        <div class="band-head">
+          <h2 class="h2">Under 50 ms at 1,000 notes</h2>
+          <p>
+            Measured on local hardware with keyword and vector search fused, and no network calls. CI fails if p95 goes
+            over 50 ms.
+          </p>
+        </div>
+
+        <table class="bench">
+          <thead>
+            <tr>
+              <th scope="col">Vault</th>
+              <th scope="col" class="bench__p50">Hybrid p50 <span class="bench__of">against the 50 ms limit</span></th>
+              <th scope="col">p95</th>
+              <th scope="col">Keywords p50</th>
+              <th scope="col" class="is-extra">Index build</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              BENCH.map((b) => (
+                <tr>
+                  <th scope="row">{b.notes} notes</th>
+                  <td>
+                    <div class="bench__cell">
+                      <span>{b.p50.toFixed(2)} ms</span>
+                      <div class="bench__track" aria-hidden="true">
+                        <div class="bench__fill" style={`width: ${b.p50 * 2}%`} />
+                      </div>
+                    </div>
+                  </td>
+                  <td>{b.p95} ms</td>
+                  <td>{b.bm25} ms</td>
+                  <td class="is-extra">{b.build}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+        <p class="bench-foot">
+          Run it yourself with <code>pnpm bench</code>, or read{" "}
+          <a
+            class="text-link"
+            href="https://github.com/eeschimosu/localbrain/blob/main/benchmarks/run_bench.py"
+            target="_blank"
+            rel="noreferrer">benchmarks/run_bench.py</a
+          >.
+        </p>
+      </div>
+    </section>
+
+    <section class="band" id="pricing">
+      <div class="container">
+        <div class="band-head">
+          <h2 class="h2">Free, and yours to keep</h2>
+          <p>Everything below runs on your own hardware today. If you stop using LocalBrain, you still have a folder of Markdown.</p>
+        </div>
+
+        <div class="core">
+          <div>
+            <p class="core__price">$0 <span>MIT license</span></p>
+            <p class="core__text">
+              The Python engine, git sync, secret guard, MCP server and the local web Memory Explorer.
+            </p>
+            <button type="button" class="btn" id="copy-core-cta">Copy install command</button>
+          </div>
+          <ul class="md-list">
+            <li>No required runtime dependencies in the core engine</li>
+            <li>Supersession chains, and <code class="flag">--as-of</code> to search as of any date</li>
+            <li>Thin scope, path confinement and an inbox for agent writes</li>
+            <li>Explorer bound to localhost, with an optional access token</li>
+            <li>A public read-only demo at /mcp, described in /openapi.json</li>
+          </ul>
+        </div>
+        <p class="core-note">
+          A native macOS menu-bar and iOS companion and a team relay are in development.{" "}
+          <a class="text-link" href="https://github.com/eeschimosu/localbrain" target="_blank" rel="noreferrer">Follow releases on GitHub</a>.
+        </p>
+      </div>
+    </section>
+
+    <section class="band" id="faq">
+      <div class="container">
+        <div class="band-head">
+          <h2 class="h2">Questions</h2>
+        </div>
+        <div>
+          {
+            faqItems.map((item, idx) => (
+              <details class="faq-item" open={idx === 0}>
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>LocalBrain. MIT open core. Plain Markdown in git.</span>
+      <div class="footer-links">
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/openapi.json">OpenAPI 3.1</a>
+        <a href="/.well-known/mcp.json">MCP manifest</a>
+        <a href="/sitemap.xml">Sitemap</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    import { DEMO_DOCS, lookupEngineSnapshot, runDemoSearch } from "../data/demoCorpus";
+    import { noteLineHtml, VAULT_NOTES } from "../data/vaultNotes";
+    import { drive, onFrame, scrollToTarget, startScroll } from "../scroll/scrollEngine";
+    import { clamp, easeOutCubic, range } from "../scroll/scrollMath";
+
+    // Single rAF loop runs Lenis, header border state, and the signature #route stage
+    startScroll();
+
+    const header = document.getElementById("site-header");
+    let wasScrolled = false;
+    onFrame(() => {
+      const scrolled = window.scrollY > 12;
+      if (scrolled !== wasScrolled) {
+        wasScrolled = scrolled;
+        header?.classList.toggle("is-scrolled", scrolled);
+      }
+    });
+
+    // Smooth in-page navigation through Lenis
+    document.querySelectorAll<HTMLAnchorElement>("a[data-scroll-link]").forEach((anchor) => {
+      anchor.addEventListener("click", (e) => {
+        const href = anchor.getAttribute("href");
+        if (!href || !href.startsWith("#")) return;
+        e.preventDefault();
+        scrollToTarget(href);
+      });
+    });
+
+    // Install pill copy + optional manager switcher
+    const installText = document.getElementById("install-text");
+    const copyBtn = document.getElementById("copy-install");
+    const headerCopyBtn = document.getElementById("header-copy-install");
+    const copyCoreCta = document.getElementById("copy-core-cta");
+    const installSwitcher = document.getElementById("install-switcher");
+
+    installSwitcher?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-cmd]") as HTMLButtonElement | null;
+      if (!btn || !installText) return;
+      installSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      // Break long commands after / # =, never inside a word
+      installText.replaceChildren();
+      for (const part of (btn.dataset.cmd ?? "").split(/(?<=[/#=])(?=\w)/)) {
+        installText.append(part, document.createElement("wbr"));
+      }
+    });
+
+    async function copyText(button: HTMLElement | null, text: string, idleLabel: string) {
+      if (!button) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+        window.setTimeout(() => {
+          button.textContent = idleLabel;
+        }, 1600);
+      } catch {
+        button.textContent = "Ready";
+      }
+    }
+
+    const currentInstallCmd = () => installText?.textContent?.trim() ?? "uvx localbrain init ~/brain";
+    copyBtn?.addEventListener("click", () => void copyText(copyBtn, currentInstallCmd(), "Copy"));
+    headerCopyBtn?.addEventListener("click", () => void copyText(headerCopyBtn, currentInstallCmd(), "Copy install"));
+    copyCoreCta?.addEventListener("click", () => void copyText(copyCoreCta, currentInstallCmd(), "Copy install command"));
+
+    // Signature Scrolltide Stage (#route, 400svh)
+    const routeStage = document.getElementById("route");
+    if (routeStage) {
+      const BEATS = {
+        arrive: [0.0, 0.06] as const,
+        request: [0.06, 0.2] as const,
+        arms: [0.2, 0.4] as const,
+        fuse: [0.4, 0.54] as const,
+        supersede: [0.54, 0.7] as const,
+        answer: [0.7, 0.92] as const,
+      };
+
+      const fullQuery = "hosted vector database";
+      const bm25Max = Number(routeStage.dataset.bm25 ?? "4");
+      const vecMax = Number(routeStage.dataset.vec ?? "1");
+      const fusedMax = Number(routeStage.dataset.fused ?? "4");
+      const hitLine = routeStage.dataset.line ?? "14";
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const hudQuery = document.getElementById("hud-query");
+      const hudStage = document.getElementById("hud-stage");
+      const hudCand = document.getElementById("hud-candidates");
+      const hudHit = document.getElementById("hud-hit");
+      const hudElapsed = document.getElementById("hud-elapsed");
+      const routeCaption = document.getElementById("route-caption");
+      const bars = Array.from(routeStage.querySelectorAll<HTMLElement>("[data-bar]"));
+      const nodes = Array.from(routeStage.querySelectorAll<SVGGElement>("[data-at]"));
+
+      const desktopLegs = {
+        req: routeStage.querySelector<SVGPathElement>('[data-leg="req"]'),
+        bm25: routeStage.querySelector<SVGPathElement>('[data-leg="bm25"]'),
+        vec: routeStage.querySelector<SVGPathElement>('[data-leg="vec"]'),
+        fuseA: routeStage.querySelector<SVGPathElement>('[data-leg="fuseA"]'),
+        fuseB: routeStage.querySelector<SVGPathElement>('[data-leg="fuseB"]'),
+        old: routeStage.querySelector<SVGPathElement>('[data-leg="old"]'),
+        hop: routeStage.querySelector<SVGPathElement>('[data-leg="hop"]'),
+        ret: routeStage.querySelector<SVGPathElement>('[data-leg="ret"]'),
+      };
+      const mobileLegs = {
+        req: routeStage.querySelector<SVGPathElement>('[data-mleg="req"]'),
+        bm25: routeStage.querySelector<SVGPathElement>('[data-mleg="bm25"]'),
+        vec: routeStage.querySelector<SVGPathElement>('[data-mleg="vec"]'),
+        fuseA: routeStage.querySelector<SVGPathElement>('[data-mleg="fuseA"]'),
+        fuseB: routeStage.querySelector<SVGPathElement>('[data-mleg="fuseB"]'),
+        old: routeStage.querySelector<SVGPathElement>('[data-mleg="old"]'),
+        hop: routeStage.querySelector<SVGPathElement>('[data-mleg="hop"]'),
+        ret: routeStage.querySelector<SVGPathElement>('[data-mleg="ret"]'),
+      };
+      const strikeDesktop = routeStage.querySelector<SVGPathElement>('[data-strike="desktop"]');
+      const strikeMobile = routeStage.querySelector<SVGPathElement>('[data-strike="mobile"]');
+      const riderDesktop = document.getElementById("route-rider-desktop");
+      const riderMobile = document.getElementById("route-rider-mobile");
+
+      const CAPTIONS = [
+        { stage: "tools/call search", text: "The agent asks over stdio MCP. Nothing leaves localhost." },
+        { stage: "bm25 + vectors", text: "Two searches run side by side: exact keywords, and meaning." },
+        { stage: "rrf fusion (k=40)", text: "Both lists are merged by rank, so a note that does well in either can win." },
+        { stage: "superseded_by hop", text: "The best match, adr-001, has been superseded. The engine follows the link to adr-002." },
+        { stage: "pointer returned", text: `The agent gets back adr-002-local-sqlite-hybrid.md:${hitLine}. The superseded decision was skipped.` },
+      ];
+
+      let lastTypedLen = -1;
+      let lastCaptionIdx = -1;
+
+      function setPath(path: SVGPathElement | null, k: number) {
+        if (path) path.style.strokeDashoffset = String(1 - clamp(k));
+      }
+
+      function placeRider(rider: Element | null, path: SVGPathElement | null, k: number) {
+        if (!rider || !path) return;
+        try {
+          const pt = path.getPointAtLength(path.getTotalLength() * clamp(k));
+          rider.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+        } catch {
+          // Ignore when SVG is hidden by CSS media query
+        }
+      }
+
+      drive(routeStage, (p) => {
+        const tArrive = reducedMotion ? 1 : range(p, ...BEATS.arrive);
+        const tReq = easeOutCubic(range(p, ...BEATS.request));
+        const tArms = easeOutCubic(range(p, ...BEATS.arms));
+        const tFuse = easeOutCubic(range(p, ...BEATS.fuse));
+        const tSup = easeOutCubic(range(p, ...BEATS.supersede));
+        const tAns = easeOutCubic(range(p, ...BEATS.answer));
+
+        // Discrete typing on arrive beat
+        const charCount = reducedMotion ? fullQuery.length : Math.max(1, Math.round(tArrive * fullQuery.length));
+        if (charCount !== lastTypedLen) {
+          lastTypedLen = charCount;
+          if (hudQuery) hudQuery.textContent = fullQuery.slice(0, charCount);
+        }
+
+        // Draw legs on both landscape and portrait SVGs
+        const applySet = (legs: typeof desktopLegs, strike: SVGPathElement | null, rider: Element | null) => {
+          setPath(legs.req, tReq);
+          setPath(legs.bm25, tArms);
+          setPath(legs.vec, tArms);
+          setPath(legs.fuseA, tFuse);
+          setPath(legs.fuseB, tFuse);
+          setPath(legs.old, clamp(tSup * 2));
+          setPath(strike, range(tSup, 0.35, 0.72));
+          setPath(legs.hop, range(tSup, 0.45, 1));
+          setPath(legs.ret, tAns);
+
+          if (p < BEATS.arms[0]) placeRider(rider, legs.req, tReq);
+          else if (p < BEATS.fuse[0]) placeRider(rider, legs.bm25, tArms);
+          else if (p < BEATS.supersede[0]) placeRider(rider, legs.fuseA, tFuse);
+          else if (p < BEATS.answer[0]) {
+            if (tSup < 0.45) placeRider(rider, legs.old, clamp(tSup * 2));
+            else placeRider(rider, legs.hop, range(tSup, 0.45, 1));
+          } else {
+            placeRider(rider, legs.ret, tAns);
+          }
+        };
+
+        applySet(desktopLegs, strikeDesktop, riderDesktop);
+        applySet(mobileLegs, strikeMobile, riderMobile);
+
+        // A stop lights up when the query reaches it
+        for (const node of nodes) node.classList.toggle("is-on", p >= Number(node.dataset.at));
+
+        // Live tabular readouts
+        const kwNow = Math.round(tArms * bm25Max);
+        const vecNow = Math.round(tArms * vecMax);
+        const fusedNow = Math.round(tFuse * fusedMax);
+        if (hudCand) {
+          hudCand.textContent = tFuse > 0.05 ? `${kwNow} kw · ${vecNow} vec → ${fusedNow}` : `${kwNow} kw · ${vecNow} vec`;
+        }
+        if (hudHit) {
+          hudHit.textContent = tSup > 0.55 ? `adr-002:${hitLine}` : tFuse > 0.4 ? "adr-001 (superseded)" : "resolving...";
+        }
+        if (hudElapsed) {
+          const ms = (easeOutCubic(range(p, 0.06, 0.88)) * 7.6).toFixed(2);
+          hudElapsed.textContent = `${ms} ms`;
+        }
+
+        // 5-bar accent progress indicator
+        const stepProgress = [tReq, tArms, tFuse, tSup, tAns];
+        bars.forEach((bar, i) => {
+          bar.style.transform = `scaleX(${clamp(stepProgress[i] ?? 0)})`;
+        });
+
+        // Discrete stage caption
+        const captionIdx =
+          p < BEATS.arms[0] ? 0 : p < BEATS.fuse[0] ? 1 : p < BEATS.supersede[0] ? 2 : p < BEATS.answer[0] ? 3 : 4;
+        if (captionIdx !== lastCaptionIdx) {
+          lastCaptionIdx = captionIdx;
+          const cap = CAPTIONS[captionIdx];
+          if (cap) {
+            if (hudStage) hudStage.textContent = cap.stage;
+            if (routeCaption) routeCaption.textContent = cap.text;
+          }
+        }
+      });
+    }
+
+    // Playground (real engine snapshots for presets + live browser fallback for free text)
+    const queryInput = document.getElementById("demo-query") as HTMLInputElement | null;
+    const latencyEl = document.getElementById("demo-latency");
+    const sourceBadgeEl = document.getElementById("demo-source-badge");
+    const resultsEl = document.getElementById("demo-results");
+    const graphSvg = document.getElementById("demo-graph");
+    const mcpPre = document.getElementById("demo-mcp");
+    const inspectorEl = document.getElementById("demo-inspector");
+    const modeSwitcher = document.getElementById("mode-switcher");
+    const timeSwitcher = document.getElementById("time-switcher");
+    const paneSwitcher = document.getElementById("pane-switcher");
+    const presetBar = document.getElementById("preset-bar");
+    const copyCliBtn = document.getElementById("copy-as-cli");
+
+    let mode: "hybrid" | "bm25" = "hybrid";
+    let asOf = "";
+    let rightPane: "graph" | "mcp" = "graph";
+    let selectedPath = "wiki/decisions/adr-002-local-sqlite-hybrid.md";
+
+    // Three narrow columns, so labels stay readable in a side pane and on a phone
+    const GRAPH_NODES: Record<string, [label: string, x: number, y: number]> = {
+      "wiki/decisions/adr-001-cloud-vector-db.md": ["adr-001", 52, 30],
+      "wiki/decisions/adr-002-local-sqlite-hybrid.md": ["adr-002", 172, 30],
+      "wiki/guides/harness-setup.md": ["harness-setup", 294, 30],
+      "memory/tasks/macos-menubar-companion.md": ["menubar-app", 184, 98],
+      "wiki/architecture/storage-engine.md": ["storage-engine", 72, 146],
+      "wiki/security/mcp-security-boundaries.md": ["mcp-security", 288, 146],
+      "wiki/architecture/conflict-free-git-sync.md": ["git-sync", 72, 236],
+      "wiki/security/secret-scanning-guard.md": ["secret-guard", 252, 236],
+      "wiki/guides/deployment-targets.md": ["deployment", 58, 312],
+      "memory/preferences-typescript-toolchain.md": ["toolchain", 180, 312],
+      "memory/tasks/onnx-model-downloader.md": ["onnx-model", 298, 312],
+    };
+
+    function buildCliCommand(q: string): string {
+      const parts = ["localbrain", "search", JSON.stringify(q || "hosted vector database")];
+      if (mode === "bm25") parts.push("--no-vectors");
+      if (asOf) parts.push("--as-of", asOf);
+      return parts.join(" ");
+    }
+
+    copyCliBtn?.addEventListener("click", () => {
+      void copyText(copyCliBtn, buildCliCommand(queryInput?.value ?? ""), "Copy as CLI");
+    });
+
+    interface NormalizedHit {
+      path: string;
+      line: number | null;
+      title: string;
+      scope: string;
+      updated: string;
+      score: number;
+      arms: string[];
+      supersededBy: string | null;
+      snippet: string;
+    }
+
+    function executePlaygroundQuery(q: string): {
+      hits: NormalizedHit[];
+      elapsedMs: number;
+      source: "engine" | "browser";
+    } {
+      const snap = lookupEngineSnapshot(q, mode, asOf || undefined);
+      if (snap) {
+        return {
+          elapsedMs: snap.elapsed_ms,
+          source: "engine",
+          hits: snap.hits.map((h) => ({
+            path: h.path,
+            line: h.line,
+            title: h.title,
+            scope: h.scope,
+            updated: h.updated,
+            score: h.score,
+            arms: h.arms,
+            supersededBy: h.superseded_by,
+            snippet: h.snippet,
+          })),
+        };
+      }
+      const res = runDemoSearch(q, { mode, asOf: asOf || undefined });
+      return {
+        elapsedMs: res.elapsedMs,
+        source: "browser",
+        hits: res.hits.map((h) => ({
+          path: h.doc.path,
+          line: null,
+          title: h.doc.title,
+          scope: h.doc.scope,
+          updated: h.doc.updated,
+          score: h.score,
+          arms: h.arms,
+          supersededBy: h.effectiveSupersededBy,
+          snippet: h.doc.snippet,
+        })),
+      };
+    }
+
+    function renderGraph(activePaths: Set<string>) {
+      if (!graphSvg) return;
+      const parts: string[] = [
+        `<defs><marker id="sup-arrow" viewBox="0 0 10 10" refX="20" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="g-arrow" d="M 0 1 L 10 5 L 0 9 z" /></marker></defs>`,
+      ];
+      const drawn = new Set<string>();
+      for (const doc of DEMO_DOCS) {
+        const from = GRAPH_NODES[doc.path];
+        if (!from) continue;
+        for (const target of doc.links) {
+          const to = GRAPH_NODES[target];
+          if (!to) continue;
+          const isSup = doc.supersededBy === target;
+          const pair = [doc.path, target].sort().join("|");
+          // Notes that link both ways share one line, and supersession wins over a plain wikilink
+          if (drawn.has(pair)) continue;
+          drawn.add(pair);
+          parts.push(
+            `<line class="g-edge${isSup ? " g-edge--sup" : ""}" x1="${from[1]}" y1="${from[2]}" x2="${to[1]}" y2="${to[2]}"${
+              isSup ? ' marker-end="url(#sup-arrow)"' : ""
+            } />`,
+          );
+        }
+      }
+      for (const doc of DEMO_DOCS) {
+        const node = GRAPH_NODES[doc.path];
+        if (!node) continue;
+        const [label, x, y] = node;
+        const isSelected = doc.path === selectedPath;
+        const isHit = activePaths.has(doc.path);
+        const cls = ["g-node"];
+        if (isSelected) cls.push("is-selected");
+        else if (isHit) cls.push("is-hit");
+        parts.push(
+          `<g class="${cls.join(" ")}" data-node="${doc.path}" transform="translate(${x},${y})"><circle r="${
+            isSelected ? 9 : 7
+          }" /><text y="27">${label}</text>${
+            doc.supersededBy && !asOf ? '<path class="g-strike" d="M-28 23 L28 23" />' : ""
+          }</g>`,
+        );
+      }
+      graphSvg.innerHTML = parts.join("");
+    }
+
+    function renderMcpTrace(query: string, res: ReturnType<typeof executePlaygroundQuery>) {
+      if (!mcpPre) return;
+      const request = {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "search",
+          arguments: {
+            query,
+            ...(mode === "bm25" ? { no_vectors: true } : {}),
+            ...(asOf ? { as_of: asOf } : {}),
+          },
+        },
+      };
+      const response = {
+        source: res.source === "engine" ? "engine-v0.1.0" : "browser-fallback",
+        elapsed_ms: res.elapsedMs,
+        hits: res.hits.slice(0, 3).map((h) => ({
+          path: h.path,
+          ...(h.line ? { line: h.line } : {}),
+          score: h.score,
+          arms: h.arms,
+          superseded_by: h.supersededBy,
+        })),
+      };
+      mcpPre.textContent = `// MCP request (stdio)\n${JSON.stringify(request, null, 2)}\n\n// Compact pointer response\n${JSON.stringify(response, null, 2)}`;
+    }
+
+    // The open note: the real file, with line numbers and the matched line marked
+    function renderNote(hits: NormalizedHit[]) {
+      if (!inspectorEl) return;
+      const text = VAULT_NOTES[selectedPath];
+      if (!text) return;
+      const lines = text.trimEnd().split("\n");
+      const fmEnd = lines.indexOf("---", 1);
+      const hitLine = hits.find((h) => h.path === selectedPath)?.line ?? null;
+      inspectorEl.innerHTML = `<div class="sheet__file"><span>${selectedPath}</span></div><div class="wb-note__lines" tabindex="0" role="region" aria-label="${selectedPath}">${lines
+        .map(
+          (line, i) =>
+            `<div class="dl${i + 1 === hitLine ? " is-hit" : ""}"><span class="dl__no">${i + 1}</span><code class="dl__text">${noteLineHtml(
+              line,
+              i < fmEnd,
+            )}</code></div>`,
+        )
+        .join("")}</div>`;
+      const pane = inspectorEl.querySelector<HTMLElement>(".wb-note__lines");
+      const hit = inspectorEl.querySelector<HTMLElement>(".is-hit");
+      if (pane && hit && hit.offsetTop + hit.offsetHeight > pane.offsetTop + pane.clientHeight) {
+        pane.scrollTop = hit.offsetTop - pane.offsetTop - pane.clientHeight / 2;
+      }
+    }
+
+    function renderWorkbench() {
+      const q = queryInput?.value ?? "";
+      const res = executePlaygroundQuery(q);
+      if (latencyEl) latencyEl.textContent = `${res.elapsedMs.toFixed(2)} ms`;
+      if (sourceBadgeEl) {
+        sourceBadgeEl.textContent =
+          res.source === "engine" ? "Recorded from engine v0.1.0" : "Approximated in your browser";
+      }
+
+      const activePaths = new Set(res.hits.map((h) => h.path));
+      if (resultsEl) {
+        if (res.hits.length === 0) {
+          resultsEl.innerHTML = `<p class="wb-empty">No notes match that. Try "gitleaks" or "sqlite".</p>`;
+        } else {
+          resultsEl.innerHTML = res.hits
+            .map(
+              (h) => `
+              <button type="button" class="wb-hit" data-path="${h.path}" aria-current="${
+                h.path === selectedPath ? "true" : "false"
+              }">
+                <span class="wb-hit-title ${h.supersededBy ? "wb-hit-title--superseded" : ""}">${h.title}</span>
+                <span class="wb-hit-path">${h.path}${h.line ? `:${h.line}` : ""}</span>
+                ${
+                  h.supersededBy
+                    ? `<span class="wb-superseded">superseded_by ${h.supersededBy.split("/").pop()?.replace(/\.md$/, "")}</span>`
+                    : `<span class="wb-hit-arms">${h.arms.join(" + ") || h.scope}</span>`
+                }
+              </button>`,
+            )
+            .join("");
+        }
+      }
+      if (graphSvg && mcpPre) {
+        graphSvg.toggleAttribute("hidden", rightPane !== "graph");
+        mcpPre.hidden = rightPane !== "mcp";
+      }
+      renderGraph(activePaths);
+      renderMcpTrace(q, res);
+      renderNote(res.hits);
+    }
+
+    // A new search opens its best hit; clicking a hit or a node keeps the reader's own choice
+    function runSearch() {
+      selectedPath = executePlaygroundQuery(queryInput?.value ?? "").hits[0]?.path ?? selectedPath;
+      renderWorkbench();
+    }
+
+    queryInput?.addEventListener("input", runSearch);
+    presetBar?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-q]") as HTMLButtonElement | null;
+      if (!btn?.dataset.q || !queryInput) return;
+      queryInput.value = btn.dataset.q;
+      runSearch();
+    });
+    modeSwitcher?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-mode]") as HTMLButtonElement | null;
+      if (!btn) return;
+      modeSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      mode = (btn.dataset.mode as "hybrid" | "bm25") ?? "hybrid";
+      runSearch();
+    });
+    timeSwitcher?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-asof]") as HTMLButtonElement | null;
+      if (!btn) return;
+      timeSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      asOf = btn.dataset.asof ?? "";
+      runSearch();
+    });
+    paneSwitcher?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-pane]") as HTMLButtonElement | null;
+      if (!btn) return;
+      paneSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      rightPane = (btn.dataset.pane as "graph" | "mcp") ?? "graph";
+      renderWorkbench();
+    });
+    resultsEl?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-path]") as HTMLButtonElement | null;
+      if (!btn?.dataset.path) return;
+      selectedPath = btn.dataset.path;
+      renderWorkbench();
+    });
+    graphSvg?.addEventListener("click", (e) => {
+      const node = (e.target as Element).closest("g[data-node]") as SVGGElement | null;
+      if (!node?.dataset.node) return;
+      selectedPath = node.dataset.node;
+      renderWorkbench();
+    });
+
+    renderWorkbench();
+
+    // WebMCP: register live vault-playground tools when supported by the browser agent runtime
+    interface WebMcpToolDef {
+      name: string;
+      description: string;
+      inputSchema: Record<string, unknown>;
+      execute: (input: Record<string, unknown>) => Promise<unknown> | unknown;
+    }
+    interface ModelContextApi {
+      registerTool?: (tool: WebMcpToolDef) => void;
+    }
+    const modelContext = (navigator as Navigator & { modelContext?: ModelContextApi }).modelContext;
+    if (modelContext && typeof modelContext.registerTool === "function") {
+      modelContext.registerTool({
+        name: "search_demo_vault",
+        description:
+          "Search LocalBrain's live interactive sample vault with hybrid BM25 + semantic fusion and optional --as-of supersession time travel.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Search query text" },
+            mode: { type: "string", enum: ["hybrid", "bm25"], default: "hybrid" },
+            as_of: { type: "string", description: "Optional YYYY-MM-DD date for supersession time travel" },
+          },
+          required: ["query"],
+        },
+        execute: (input) => {
+          const q = String(input.query ?? "").trim();
+          mode = input.mode === "bm25" ? "bm25" : "hybrid";
+          asOf = typeof input.as_of === "string" ? input.as_of : "";
+          if (queryInput) queryInput.value = q;
+          modeSwitcher?.querySelectorAll("button").forEach((b) => {
+            b.setAttribute("aria-pressed", String((b as HTMLButtonElement).dataset.mode === mode));
+          });
+          timeSwitcher?.querySelectorAll("button").forEach((b) => {
+            b.setAttribute("aria-pressed", String((b as HTMLButtonElement).dataset.asof === asOf));
+          });
+          runSearch();
+          const res = executePlaygroundQuery(q);
+          return {
+            query: q,
+            mode,
+            as_of: asOf || null,
+            elapsed_ms: res.elapsedMs,
+            hits: res.hits.map((h) => ({
+              path: h.path,
+              line: h.line,
+              title: h.title,
+              score: h.score,
+              arms: h.arms,
+              superseded_by: h.supersededBy,
+            })),
+          };
+        },
+      });
+
+      modelContext.registerTool({
+        name: "get_demo_note",
+        description: "Select and read a synthetic note from LocalBrain's live demo vault by relative path.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            path: { type: "string", description: "Vault-relative path of the demo note" },
+          },
+          required: ["path"],
+        },
+        execute: (input) => {
+          const targetPath = String(input.path ?? "").trim();
+          const doc = DEMO_DOCS.find((d) => d.path === targetPath);
+          if (!doc) {
+            return { error: `Demo note not found: ${targetPath}` };
+          }
+          selectedPath = doc.path;
+          renderWorkbench();
+          return doc;
+        },
+      });
+
+      modelContext.registerTool({
+        name: "inspect_knowledge_graph",
+        description: "Switch the playground to the wikilink/supersession knowledge graph and return all nodes and edges.",
+        inputSchema: { type: "object", properties: {} },
+        execute: () => {
+          rightPane = "graph";
+          paneSwitcher?.querySelectorAll("button").forEach((b) => {
+            b.setAttribute("aria-pressed", String((b as HTMLButtonElement).dataset.pane === "graph"));
+          });
+          renderWorkbench();
+          const edges: Array<{ source: string; target: string; kind: "wikilink" | "supersedes" }> = [];
+          for (const doc of DEMO_DOCS) {
+            for (const target of doc.links) {
+              edges.push({ source: doc.path, target, kind: doc.supersededBy === target ? "supersedes" : "wikilink" });
+            }
+          }
+          return {
+            nodes: DEMO_DOCS.map((d) => ({
+              id: d.path,
+              title: d.title,
+              scope: d.scope,
+              status: d.status,
+              superseded_by: d.supersededBy ?? null,
+            })),
+            edges,
+          };
+        },
+      });
+    }
+
+    // Sync examples
+    const syncSamples: Record<string, string> = {
+      merge: `$ localbrain sync push
+<span class="t-muted">[guard] Scanning 2 modified files with builtin rules + gitleaks...</span>
+<span class="t-ok">✓ 0 secrets found.</span>
+<span class="t-muted">[git]   Fetched origin/main (1 concurrent commit from macbook)</span>
+<span class="t-muted">[merge] Running merge=lines 3-way driver on MEMORY.md</span>
+<span class="t-ok">✓ Dropped deleted base line · kept both host additions</span>
+<span class="t-ok">✓ Pushed cleanly to origin, tailscale-bare (0 conflict markers)</span>`,
+      secret: `$ localbrain sync push
+<span class="t-muted">[guard] Scanning wiki/guides/deploy.md with builtin rules + gitleaks...</span>
+<span class="t-err">✕ Blocked by secret guard (1 finding):</span>
+<span class="t-err">  wiki/guides/deploy.md:14  openai-key (sk-p...3n4)</span>
+<span class="t-err">✕ Commit and push refused. Store op://vault/item/key instead.</span>`,
+      failover: `$ localbrain sync push
+<span class="t-ok">✓ 0 secrets found.</span>
+<span class="t-muted">[git]   origin (github.com): unreachable (offline)</span>
+<span class="t-ok">✓ tailscale-bare (lan): fast-forward pushed main</span>
+<span class="t-muted">[sync]  Fallback active; GitHub reconciles on next online sync.</span>`,
+    };
+    const syncSwitcher = document.getElementById("sync-switcher");
+    const syncOutput = document.getElementById("sync-output");
+    function setSyncSim(key: string) {
+      if (syncOutput) syncOutput.innerHTML = syncSamples[key] ?? "";
+    }
+    syncSwitcher?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-sim]") as HTMLButtonElement | null;
+      if (!btn?.dataset.sim) return;
+      syncSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      setSyncSim(btn.dataset.sim);
+    });
+    setSyncSim("merge");
+
+    // Multi-harness connect panel
+    const harnessSnippets: Record<string, string> = {
+      claude: `$ localbrain connect --harness claude --apply
+<span class="t-muted"># ~/.claude.json</span>
+{
+  "mcpServers": {
+    "localbrain": {
+      "type": "stdio",
+      "command": "localbrain-mcp",
+      "env": { "LOCALBRAIN_ROOT": "~/brain" }
+    }
+  }
+}
+<span class="t-ok">✓ Tools: search, get, links, recent, where, task_lease, propose, health</span>`,
+      codex: `$ localbrain connect --harness codex
+<span class="t-muted"># ~/.codex/config.toml</span>
+[mcp_servers.localbrain]
+command = "localbrain-mcp"
+args = []
+env = { LOCALBRAIN_ROOT = "~/brain" }
+<span class="t-ok">✓ Shares identical SQLite FTS5 + vector index and inbox/ guard</span>`,
+      gemini: `$ localbrain connect --harness gemini --apply
+<span class="t-muted"># ~/.gemini/settings.json</span>
+{
+  "mcpServers": {
+    "localbrain": {
+      "command": "localbrain-mcp",
+      "env": { "LOCALBRAIN_ROOT": "~/brain" }
+    }
+  }
+}
+<span class="t-ok">✓ Compact pointer-first recall keeps prompt windows lean</span>`,
+      t3: `$ localbrain connect --harness t3 --apply
+<span class="t-muted"># ~/.t3/mcp.json</span>
+{
+  "mcpServers": {
+    "localbrain": {
+      "transport": "stdio",
+      "command": "localbrain-mcp",
+      "env": { "LOCALBRAIN_ROOT": "~/brain" }
+    }
+  }
+}
+<span class="t-ok">✓ Atomic task leases coordinate parallel worktrees</span>`,
+    };
+    const harnessSwitcher = document.getElementById("harness-switcher");
+    const harnessOutput = document.getElementById("harness-output");
+    function setHarness(key: string) {
+      if (harnessOutput) harnessOutput.innerHTML = harnessSnippets[key] ?? "";
+    }
+    harnessSwitcher?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-harness]") as HTMLButtonElement | null;
+      if (!btn?.dataset.harness) return;
+      harnessSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      setHarness(btn.dataset.harness);
+    });
+    setHarness("claude");
+  </script>
+</Layout>

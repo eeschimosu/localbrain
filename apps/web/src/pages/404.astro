@@ -1,0 +1,29 @@
+---
+import ThemeToggle from "../components/ThemeToggle.astro";
+import Layout from "../layouts/Layout.astro";
+import "../styles/global.css";
+---
+
+<Layout
+  title="404: Page not found | LocalBrain"
+  description="The requested LocalBrain page could not be found."
+>
+  <header class="site-header">
+    <div class="container header-row">
+      <a class="wordmark" href="/">
+        <img src="/favicon.svg" alt="" width="30" height="30" />
+        <span>localbrain</span>
+      </a>
+      <div class="header-actions">
+        <ThemeToggle />
+        <a class="btn btn--ink" href="/">Back to home</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container lost">
+    <h1>Note not found in vault.</h1>
+    <p>There is no page at this address. The playground and the query trace are on the home page.</p>
+    <a class="btn" href="/">Open LocalBrain home</a>
+  </main>
+</Layout>

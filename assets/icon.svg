@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0E1116"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" stroke="#252B36" stroke-width="4"/>
+  <!-- Git-synced memory branches -->
+  <path d="M164 148V364" stroke="#F5F4EF" stroke-width="26" stroke-linecap="round"/>
+  <path d="M164 292C164 226 348 258 348 184" stroke="#F5F4EF" stroke-width="26" stroke-linecap="round"/>
+  <path d="M164 220C244 220 280 264 348 332" stroke="#647084" stroke-width="22" stroke-linecap="round"/>
+  <!-- Memory nodes -->
+  <circle cx="164" cy="148" r="32" fill="#F5F4EF"/>
+  <circle cx="164" cy="364" r="28" fill="#0E1116" stroke="#F5F4EF" stroke-width="18"/>
+  <circle cx="348" cy="332" r="24" fill="#0E1116" stroke="#647084" stroke-width="16"/>
+  <!-- Active canonical head node -->
+  <circle cx="348" cy="176" r="40" fill="#E8471E"/>
+  <circle cx="348" cy="176" r="14" fill="#F5F4EF"/>
+</svg>

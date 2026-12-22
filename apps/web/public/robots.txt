@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://localbrain.anvilwolf.com/sitemap.xml
+# LLM & AI agent discovery: https://localbrain.anvilwolf.com/llms.txt

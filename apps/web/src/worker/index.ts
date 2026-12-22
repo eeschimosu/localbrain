@@ -1,0 +1,344 @@
+import { runDemoSearch } from "../data/demoCorpus.ts";
+import {
+  buildDemoGraph,
+  buildMcpManifest,
+  DATA_BOUNDARY_NOTE,
+  findDemoNote,
+  handleDemoMcp,
+  type JsonRpcRequest,
+} from "./mcp.ts";
+import { BASE_URL, buildOpenApiSpec } from "./openapi.ts";
+
+export interface WorkerEnv {
+  SITE_URL?: string;
+  ASSETS?: {
+    fetch(request: Request): Promise<Response>;
+  };
+}
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id",
+};
+
+const RATE_LIMIT_MAX = 60;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+
+const rateBuckets = new Map<string, RateBucket>();
+
+export function resetRateLimiter(): void {
+  rateBuckets.clear();
+}
+
+function checkRateLimit(
+  clientKey: string,
+  now = Date.now(),
+  limit = RATE_LIMIT_MAX,
+): { allowed: boolean; remaining: number; retryAfter: number } {
+  // Periodic eviction to bound memory in long-lived isolates
+  if (rateBuckets.size > 2000) {
+    for (const [k, v] of rateBuckets.entries()) {
+      if (v.resetAt <= now) rateBuckets.delete(k);
+    }
+  }
+  const existing = rateBuckets.get(clientKey);
+  if (!existing || existing.resetAt <= now) {
+    rateBuckets.set(clientKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, remaining: limit - 1, retryAfter: 0 };
+  }
+  if (existing.count >= limit) {
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfter: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+  existing.count += 1;
+  return { allowed: true, remaining: limit - existing.count, retryAfter: 0 };
+}
+
+function jsonResponse(
+  data: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(JSON.stringify(data, null, 2), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...SECURITY_HEADERS,
+      ...CORS_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+function textResponse(body: string, contentType: string, status = 200): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      "Content-Type": contentType,
+      ...SECURITY_HEADERS,
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}
+
+function buildRobotsTxt(baseUrl: string): string {
+  return `User-agent: *
+Allow: /
+
+Sitemap: ${baseUrl}/sitemap.xml
+# LLM & AI agent discovery: ${baseUrl}/llms.txt
+`;
+}
+
+function buildSitemapXml(baseUrl: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${baseUrl}/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`;
+}
+
+function buildLlmsTxt(baseUrl: string): string {
+  return `# LocalBrain
+
+> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Codex, Gemini, and T3 Code in under 15 ms locally with mandatory gitleaks secret scanning and zero cloud lock-in.
+
+## Quick Start (Local CLI)
+
+- Install and initialize a local vault: \`npx localbrain init ~/brain\` (also \`brew install localbrain\`, \`nix run github:localbrain/localbrain\`, \`uvx localbrain\`)
+- Hybrid search (supersession-aware): \`localbrain --root ~/brain search "hosted vector database"\`
+- Time-travel supersession query: \`localbrain --root ~/brain search "hosted vector database" --as-of 2026-09-01\`
+- Connect all 4 coding harnesses: \`localbrain --root ~/brain connect --harness all\`
+- Run the local MCP server (stdio): \`localbrain-mcp --root ~/brain\`
+- Conflict-free multi-machine git sync: \`localbrain --root ~/brain sync push\` (\`merge=lines\` 3-way merge driver + pre-push \`gitleaks\` guard)
+
+## Live Web Agent & API Surface
+
+- Homepage & Interactive Playground: ${baseUrl}/
+- Live Read-Only Demo Streamable HTTP MCP Endpoint: \`POST ${baseUrl}/mcp\`
+- MCP Discovery Manifest: ${baseUrl}/.well-known/mcp.json
+- OpenAPI 3.1 Specification: ${baseUrl}/openapi.json (alias: ${baseUrl}/api/openapi.json)
+- Demo REST API:
+  - \`GET ${baseUrl}/api/demo/search?q=hosted+vector+database&mode=hybrid&as_of=2026-09-01\`
+  - \`GET ${baseUrl}/api/demo/note?path=wiki/decisions/adr-002-local-sqlite-hybrid.md\`
+  - \`GET ${baseUrl}/api/demo/graph\`
+
+## Live Demo MCP Tools (\`POST /mcp\`)
+
+- \`search\`: Hybrid BM25 + semantic search with supersession promotion (\`query\`, optional \`mode\`: \`hybrid\`|\`bm25\`, optional \`as_of\`: \`YYYY-MM-DD\`).
+- \`get\`: Read a single synthetic engineering note from the public demo vault by relative \`path\`.
+- \`graph\`: Return all demo vault nodes and \`[[wikilink]]\` / \`supersedes\` edges.
+
+## Browser WebMCP Tools
+
+When visited in a WebMCP-enabled browser (\`navigator.modelContext.registerTool\`), the homepage registers:
+- \`search_demo_vault\`: Search the interactive playground and update results live.
+- \`get_demo_note\`: Select and inspect a specific note in the playground.
+- \`inspect_knowledge_graph\`: Switch to the knowledge graph view and return structured nodes and edges.
+`;
+}
+
+export async function handleWorkerRequest(
+  request: Request,
+  env: WorkerEnv,
+  rateLimitMax = RATE_LIMIT_MAX,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const siteUrl = (env.SITE_URL ?? BASE_URL).replace(/\/+$/, "");
+
+  if (
+    request.method === "OPTIONS" &&
+    (path === "/mcp" ||
+      path.startsWith("/api/") ||
+      path === "/openapi.json" ||
+      path === "/.well-known/mcp.json")
+  ) {
+    return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, ...CORS_HEADERS } });
+  }
+
+  const isRead = request.method === "GET" || request.method === "HEAD";
+
+  // SEO & AEO machine-readable endpoints with exact Content-Type (GET + HEAD)
+  if (isRead && path === "/robots.txt") {
+    return textResponse(
+      request.method === "HEAD" ? "" : buildRobotsTxt(siteUrl),
+      "text/plain; charset=utf-8",
+    );
+  }
+  if (isRead && path === "/sitemap.xml") {
+    return textResponse(
+      request.method === "HEAD" ? "" : buildSitemapXml(siteUrl),
+      "application/xml; charset=utf-8",
+    );
+  }
+  if (isRead && path === "/llms.txt") {
+    return textResponse(
+      request.method === "HEAD" ? "" : buildLlmsTxt(siteUrl),
+      "text/markdown; charset=utf-8",
+    );
+  }
+
+  // OpenAPI 3.1 + MCP discovery manifest (GET + HEAD)
+  if (isRead && (path === "/openapi.json" || path === "/api/openapi.json")) {
+    const res = jsonResponse(buildOpenApiSpec(siteUrl), 200, {
+      "Cache-Control": "public, max-age=3600",
+    });
+    return request.method === "HEAD"
+      ? new Response(null, { status: 200, headers: res.headers })
+      : res;
+  }
+  if (isRead && path === "/.well-known/mcp.json") {
+    const res = jsonResponse(buildMcpManifest(siteUrl), 200, {
+      "Cache-Control": "public, max-age=3600",
+    });
+    return request.method === "HEAD"
+      ? new Response(null, { status: 200, headers: res.headers })
+      : res;
+  }
+
+  // Rate-limited live demo MCP and REST endpoints
+  if (path === "/mcp" || path.startsWith("/api/demo/")) {
+    const clientIp =
+      request.headers.get("CF-Connecting-IP") ??
+      request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ??
+      "anonymous";
+    const rl = checkRateLimit(clientIp, Date.now(), rateLimitMax);
+    const rlHeaders: Record<string, string> = {
+      "X-RateLimit-Limit": String(rateLimitMax),
+      "X-RateLimit-Remaining": String(rl.remaining),
+    };
+    if (!rl.allowed) {
+      return jsonResponse(
+        {
+          error:
+            "Rate limit exceeded on public demo endpoint. Run LocalBrain locally for unlimited speed.",
+          retry_after: rl.retryAfter,
+        },
+        429,
+        { ...rlHeaders, "Retry-After": String(rl.retryAfter) },
+      );
+    }
+
+    if (path === "/mcp") {
+      if (request.method !== "POST") {
+        return jsonResponse(
+          {
+            error: "Use POST /mcp with a JSON-RPC 2.0 MCP payload.",
+            manifest: `${siteUrl}/.well-known/mcp.json`,
+            openapi: `${siteUrl}/openapi.json`,
+          },
+          405,
+          { ...rlHeaders, Allow: "POST, OPTIONS" },
+        );
+      }
+      let payload: JsonRpcRequest;
+      try {
+        payload = (await request.json()) as JsonRpcRequest;
+      } catch {
+        return jsonResponse(
+          {
+            jsonrpc: "2.0",
+            id: null,
+            error: { code: -32700, message: "Parse error: invalid JSON" },
+          },
+          400,
+          rlHeaders,
+        );
+      }
+      const resp = handleDemoMcp(payload);
+      if (resp === null) {
+        return new Response(null, {
+          status: 202,
+          headers: { ...SECURITY_HEADERS, ...CORS_HEADERS, ...rlHeaders },
+        });
+      }
+      return jsonResponse(resp, 200, rlHeaders);
+    }
+
+    if (request.method === "GET" && path === "/api/demo/search") {
+      const q = (url.searchParams.get("q") ?? "hosted vector database").trim();
+      const mode = url.searchParams.get("mode") === "bm25" ? "bm25" : "hybrid";
+      const asOfParam = url.searchParams.get("as_of") ?? "";
+      const asOf = /^\d{4}-\d{2}-\d{2}$/.test(asOfParam) ? asOfParam : undefined;
+      const res = runDemoSearch(q, { mode, asOf });
+      return jsonResponse(
+        {
+          query: q,
+          mode,
+          as_of: asOf ?? null,
+          elapsed_ms: res.elapsedMs,
+          note: DATA_BOUNDARY_NOTE,
+          hits: res.hits.map((h) => ({
+            path: h.doc.path,
+            title: h.doc.title,
+            scope: h.doc.scope,
+            updated: h.doc.updated,
+            score: h.score,
+            arms: h.arms,
+            superseded_by: h.effectiveSupersededBy,
+            snippet: h.doc.snippet,
+          })),
+        },
+        200,
+        rlHeaders,
+      );
+    }
+
+    if (request.method === "GET" && path === "/api/demo/note") {
+      const notePath = url.searchParams.get("path") ?? "";
+      if (!notePath.trim()) {
+        return jsonResponse({ error: "Missing required query parameter: path" }, 400, rlHeaders);
+      }
+      const found = findDemoNote(notePath);
+      if ("error" in found) {
+        return jsonResponse({ error: found.error }, found.status, rlHeaders);
+      }
+      return jsonResponse({ ...found.doc, note: DATA_BOUNDARY_NOTE }, 200, rlHeaders);
+    }
+
+    if (request.method === "GET" && path === "/api/demo/graph") {
+      return jsonResponse({ ...buildDemoGraph(), note: DATA_BOUNDARY_NOTE }, 200, rlHeaders);
+    }
+  }
+
+  if (path === "/api" || path.startsWith("/api/")) {
+    const res = jsonResponse({ error: "Not found" }, 404);
+    return request.method === "HEAD"
+      ? new Response(null, { status: 404, headers: res.headers })
+      : res;
+  }
+
+  if (env.ASSETS) {
+    return env.ASSETS.fetch(request);
+  }
+  return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });
+}
+
+export default {
+  fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    return handleWorkerRequest(request, env);
+  },
+};

@@ -1,0 +1,265 @@
+import { existsSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, test, type Page } from "playwright/test";
+
+const WEB_URL = process.env.LOCALBRAIN_WEB_URL ?? "http://127.0.0.1:4321";
+const EXPLORER_URL = process.env.LOCALBRAIN_EXPLORER_URL ?? "http://127.0.0.1:4317";
+const SHOT_DIR = resolve("e2e/screenshots");
+
+if (!existsSync(SHOT_DIR)) {
+  mkdirSync(SHOT_DIR, { recursive: true });
+}
+
+const THEMES = ["light", "dark"] as const;
+const themeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
+
+function watchProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on("pageerror", (err) => problems.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") problems.push(msg.text());
+  });
+  page.on("response", (res) => {
+    if (res.status() >= 400) problems.push(`${res.status()} ${res.url()}`);
+  });
+  return problems;
+}
+
+/** Elements that stick out past the right edge. The page clips overflow, so scrollWidth alone misses them. */
+function clippedElements(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const scrolls = (el: Element | null): boolean =>
+      el !== null &&
+      el !== document.body &&
+      el !== document.documentElement &&
+      (getComputedStyle(el).overflowX !== "visible" || scrolls(el.parentElement));
+    return Array.from(document.querySelectorAll("body *"))
+      .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+      .filter((el) => !scrolls(el.parentElement))
+      .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`);
+  });
+}
+
+test.describe("LocalBrain landing page", () => {
+  for (const theme of THEMES) {
+    test(`${theme}: scroll checkpoints render with nothing clipped and no errors`, async ({
+      page,
+    }, testInfo) => {
+      const problems = watchProblems(page);
+      await page.goto(WEB_URL, { waitUntil: "networkidle" });
+      if (theme === "dark") await page.locator("#theme-toggle").click();
+      expect(await themeOf(page)).toBe(theme);
+
+      const elapsedAt: Record<number, string> = {};
+      for (const pct of [0, 25, 50, 75, 100]) {
+        await page.evaluate((v) => {
+          const maxY = document.documentElement.scrollHeight - window.innerHeight;
+          window.scrollTo({ top: Math.round((maxY * v) / 100), behavior: "instant" });
+        }, pct);
+        await page.waitForTimeout(500);
+        expect(await clippedElements(page), `${pct}%`).toEqual([]);
+        elapsedAt[pct] = (await page.locator("#hud-elapsed").textContent()) ?? "";
+        await page.screenshot({
+          path: resolve(
+            SHOT_DIR,
+            `web-${theme}-${testInfo.project.name}-${String(pct).padStart(3, "0")}.png`,
+          ),
+        });
+      }
+      expect(elapsedAt[0]).toBe("0.00 ms");
+      expect(elapsedAt[100]).toBe("7.60 ms");
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test("light is the default even when the system prefers dark", async ({ browser }) => {
+    const ctx = await browser.newContext({ colorScheme: "dark" });
+    const page = await ctx.newPage();
+    await page.goto(WEB_URL);
+    expect(await themeOf(page)).toBe("light");
+    await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(247, 246, 242)");
+    await ctx.close();
+  });
+
+  test("dark choice persists, applies before first paint, and can be undone", async ({ page }) => {
+    // Record the theme at the moment <body> appears, before anything can be painted
+    await page.addInitScript(() => {
+      new MutationObserver((_, obs) => {
+        if (!document.body) return;
+        (window as unknown as { __themeAtBody?: string }).__themeAtBody =
+          document.documentElement.dataset.theme;
+        obs.disconnect();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const themeAtBody = () =>
+      page.evaluate(() => (window as unknown as { __themeAtBody?: string }).__themeAtBody);
+
+    await page.goto(WEB_URL);
+    expect(await themeAtBody()).toBe("light");
+    await page.locator("#theme-toggle").click();
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(14, 17, 22)");
+
+    await page.reload();
+    expect(await themeAtBody()).toBe("dark");
+    await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "true");
+
+    await page.locator("#theme-toggle").click();
+    await page.reload();
+    expect(await themeAtBody()).toBe("light");
+  });
+
+  test("playground, WebMCP tools and SEO metadata work", async ({ page }) => {
+    const problems = watchProblems(page);
+
+    await page.addInitScript(() => {
+      const tools = new Map<string, { execute: (input: Record<string, unknown>) => unknown }>();
+      (window as unknown as Record<string, unknown>).__webMcpTools = tools;
+      Object.defineProperty(navigator, "modelContext", {
+        configurable: true,
+        value: {
+          registerTool: (tool: {
+            name: string;
+            execute: (input: Record<string, unknown>) => unknown;
+          }) => {
+            tools.set(tool.name, tool);
+          },
+        },
+      });
+    });
+
+    await page.goto(WEB_URL, { waitUntil: "networkidle" });
+    await expect(page.locator("h1")).toContainText("One local brain");
+
+    // Verify self-hosted fonts loaded (no Google Fonts hotlink)
+    const externalFonts = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+        .map((el) => el.getAttribute("href") ?? "")
+        .filter((href) => href.includes("fonts.googleapis.com")),
+    );
+    expect(externalFonts).toEqual([]);
+
+    // Verify canonical + JSON-LD SoftwareApplication ($0 MIT) + FAQPage
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(canonical).toBe("https://localbrain.anvilwolf.com/");
+    const ldRaw = await page.locator('script[type="application/ld+json"]').textContent();
+    expect(ldRaw).toContain('"SoftwareApplication"');
+    expect(ldRaw).toContain('"FAQPage"');
+
+    // Verify WebMCP tools register and run cleanly
+    const webMcpCheck = await page.evaluate(async () => {
+      const tools = (
+        window as unknown as {
+          __webMcpTools?: Map<string, { execute: (i: Record<string, unknown>) => unknown }>;
+        }
+      ).__webMcpTools;
+      if (!tools) return { names: [], searchTop: "", noteTitle: "", nodeCount: 0 };
+      const searchRes = (await tools.get("search_demo_vault")?.execute({
+        query: "hosted vector database",
+        as_of: "2026-09-01",
+      })) as { hits: Array<{ path: string }> };
+      const noteRes = (await tools.get("get_demo_note")?.execute({
+        path: "wiki/security/secret-scanning-guard.md",
+      })) as { title: string };
+      const graphRes = (await tools.get("inspect_knowledge_graph")?.execute({})) as {
+        nodes: unknown[];
+      };
+      await tools
+        .get("search_demo_vault")
+        ?.execute({ query: "hosted vector database", mode: "hybrid", as_of: "" });
+      return {
+        names: Array.from(tools.keys()),
+        searchTop: searchRes?.hits?.[0]?.path ?? "",
+        noteTitle: noteRes?.title ?? "",
+        nodeCount: graphRes?.nodes?.length ?? 0,
+      };
+    });
+    expect(webMcpCheck.names).toEqual([
+      "search_demo_vault",
+      "get_demo_note",
+      "inspect_knowledge_graph",
+    ]);
+    expect(webMcpCheck.searchTop).toBe("wiki/decisions/adr-001-cloud-vector-db.md");
+    expect(webMcpCheck.noteTitle).toBe("Pre-Push Secret Scanning Guard");
+    expect(webMcpCheck.nodeCount).toBeGreaterThanOrEqual(10);
+
+    // Interactive playground controls: engine snapshot badge, time travel, MCP JSON-RPC toggle
+    await expect(page.locator("#demo-source-badge")).toContainText("Recorded from engine v0.1.0");
+    await expect(page.locator("#demo-inspector .is-hit")).toContainText(
+      "We retired the hosted vector database",
+    );
+    await expect(page.locator("#demo-results .wb-hit-title").first()).toContainText("ADR-002");
+
+    await page.locator('#time-switcher button[data-asof="2026-09-01"]').click();
+    await expect(page.locator("#demo-results .wb-hit-title").first()).toContainText("ADR-001");
+
+    await page.locator('#time-switcher button[data-asof=""]').click();
+    await page.locator('#preset-bar button[data-q="gitleaks secret"]').click();
+    await expect(page.locator("#demo-results")).toContainText("Pre-Push Secret Scanning Guard");
+    await expect(page.locator("#demo-inspector")).toContainText("secret-scanning-guard.md");
+
+    // Every recorded hit opens a real note
+    await page.locator('#preset-bar button[data-q="swiftui menubar"]').click();
+    await expect(page.locator("#demo-inspector")).toContainText("macos-menubar-companion.md");
+    await page.locator('#demo-graph g[data-node$="harness-setup.md"]').click();
+    await expect(page.locator("#demo-inspector")).toContainText("harness-setup.md");
+
+    await page.locator('#pane-switcher button[data-pane="mcp"]').click();
+    await expect(page.locator("#demo-mcp")).toBeVisible();
+    await expect(page.locator("#demo-mcp")).toContainText('"method": "tools/call"');
+    await page.locator('#pane-switcher button[data-pane="graph"]').click();
+
+    // Install tabs
+    await page.locator('#install-switcher button:has-text("nix")').click();
+    await expect(page.locator("#install-text")).toContainText(
+      "nix run github:eeschimosu/localbrain",
+    );
+
+    // Sync & harness switchers
+    await page.locator('#sync-switcher button[data-sim="secret"]').click();
+    await expect(page.locator("#sync-output")).toContainText("Blocked by secret guard");
+    await page.locator('#harness-switcher button[data-harness="codex"]').click();
+    await expect(page.locator("#harness-output")).toContainText("[mcp_servers.localbrain]");
+
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe("LocalBrain Memory Explorer (Hono 4 + React 19)", () => {
+  test("searches live SQLite vault, navigates graph, and enforces secret guard on proposals", async ({
+    page,
+  }, testInfo) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.goto(EXPLORER_URL, { waitUntil: "networkidle" });
+    await expect(page.locator(".brand")).toContainText("localbrain explorer");
+
+    await expect(page.locator(".result-btn").first()).toBeVisible();
+    await expect(page.locator(".result-title").first()).toContainText("ADR-002");
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(overflow).toBe(false);
+
+    await page.screenshot({
+      path: resolve(SHOT_DIR, `explorer-search-${testInfo.project.name}.png`),
+    });
+
+    await page.getByRole("tab", { name: "Graph" }).click();
+    await expect(page.locator(".graph-svg circle").first()).toBeVisible();
+
+    await page.getByRole("tab", { name: "Sync & Inbox" }).click();
+    await page.locator('input[placeholder="Note title"]').fill("Secret Guard E2E Test");
+    const fakeSecret = `sk-proj-${"Z9y8X7w6V5u4T3s2R1q0P9o8N7m6"}`;
+    await page.locator("textarea").fill(`Leaked token ${fakeSecret}`);
+    await page.getByRole("button", { name: "Scan and propose" }).click();
+    await expect(page.locator(".feedback-err")).toContainText("secret guard");
+
+    await page.getByRole("tab", { name: "Health" }).click();
+    await expect(page.locator("h1")).toContainText("Vault health and recall benchmark");
+
+    expect(errors).toEqual([]);
+  });
+});

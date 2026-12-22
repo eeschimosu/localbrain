@@ -1,0 +1,23 @@
+{
+  "name": "@localbrain/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build && node scripts/build-cf-output.mjs",
+    "preview": "astro preview --port 4321",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "deploy:dry": "cf deploy --prebuilt --dry-run"
+  },
+  "dependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "astro": "5.18.2",
+    "lenis": "^1.3.11"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.7"
+  }
+}

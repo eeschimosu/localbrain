@@ -1,0 +1,32 @@
+{
+  "name": "localbrain-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.9.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=12.0.0"
+  },
+  "scripts": {
+    "dev:explorer": "pnpm --filter @localbrain/explorer dev",
+    "dev:web": "pnpm --filter @localbrain/web dev",
+    "build": "pnpm --filter @localbrain/explorer build && pnpm --filter @localbrain/web build",
+    "typecheck": "pnpm --filter @localbrain/explorer typecheck && pnpm --filter @localbrain/web typecheck",
+    "lint": "oxlint --config .oxlintrc.json packages/cli apps e2e",
+    "format": "oxfmt --config .oxfmtrc.json packages/cli apps e2e",
+    "format:check": "oxfmt --config .oxfmtrc.json --check packages/cli apps e2e",
+    "test:ts": "vitest run",
+    "test:py": "PYTHONPATH=packages/engine/src python3 -m unittest discover -s packages/engine/tests -v",
+    "bench": "PYTHONPATH=packages/engine/src python3 benchmarks/run_bench.py",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "test": "pnpm test:py && pnpm test:ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "oxfmt": "^0.75.0",
+    "oxlint": "^1.95.0",
+    "playwright": "^1.66.1",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

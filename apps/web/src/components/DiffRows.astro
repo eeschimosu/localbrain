@@ -1,0 +1,23 @@
+---
+import { noteLineHtml, type DiffRow } from "../data/vaultNotes";
+
+interface Props {
+  rows: DiffRow[];
+  frontmatter?: boolean;
+}
+
+const { rows, frontmatter = false } = Astro.props;
+const SIGN = { add: "+", del: "-", same: " " } as const;
+---
+
+{
+  rows.map((row) => (
+    <div class={`dl dl--${row.kind}`}>
+      <span class="dl__no" aria-hidden="true">
+        {row.line ?? ""}
+      </span>
+      <span class="dl__sign">{SIGN[row.kind]}</span>
+      <code class="dl__text" set:html={noteLineHtml(row.text, frontmatter)} />
+    </div>
+  ))
+}

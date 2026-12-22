@@ -1,0 +1,67 @@
+{
+  "recorded_by": "scripts/generate-vault-history.py",
+  "notes": {
+    "wiki/architecture/storage-engine.md": "---\ntitle: Hybrid SQLite FTS5 and ONNX Retrieval\ntype: decision\nstatus: active\nupdated: 2026-11-18\nvalid_from: 2026-11-18\ntags: [sqlite, fts5, onnx, retrieval, architecture]\nprovenance: architecture-review\ndescription: Why LocalBrain keeps Markdown in git as canon and builds a disposable local SQLite FTS5 + ONNX index outside git.\n---\n\n# Hybrid SQLite FTS5 and ONNX Retrieval\n\nMarkdown files inside a git repository are the sole source of truth. Every machine builds its own\ndisposable SQLite index under `~/.cache/localbrain/` so database binaries never pollute git history.\n\nRetrieval runs two parallel arms and merges them via Reciprocal Rank Fusion (RRF):\n\n1. **FTS5 BM25** with `porter unicode61` tokenization and weighted columns (`name`, `title`, `description`, `tags`, `body`).\n2. **Local Embeddings** via quantized `bge-small-en-v1.5` ONNX weights over a resident Unix-socket daemon (falling back transparently to deterministic 256-dim dense feature hashing when ONNX weights are not installed).\n\nSee [[conflict-free-git-sync]] and [[mcp-security-boundaries]] for how edits move safely between machines.\n",
+    "wiki/architecture/conflict-free-git-sync.md": "---\ntitle: Conflict-Free Multi-Machine Git Sync\ntype: decision\nstatus: active\nupdated: 2026-11-22\nvalid_from: 2026-11-22\ntags: [git, sync, merge-driver, multi-machine]\nprovenance: sync-rfc\ndescription: Line-level 3-way merge driver, multi-remote failover, and conflict sidecars that never commit merge markers.\n---\n\n# Conflict-Free Multi-Machine Git Sync\n\nRunning coding agents on a laptop and a headless Linux workstation simultaneously creates concurrent edits\nto `MEMORY.md` and task checklists. Standard `merge=union` resurrects deleted lines during refactors.\n\nLocalBrain installs a custom `merge=lines` 3-way git merge driver:\n- Lines present in base and removed by either branch stay deleted.\n- New lines from both branches are preserved in order.\n- Unresolvable prose conflicts write `<file>.conflict-<host>-<timestamp>` instead of committing `<<<<<<<` markers.\n\nBefore every commit or push, [[secret-scanning-guard]] scans all modified files with regex rules and `gitleaks`.\n",
+    "wiki/security/secret-scanning-guard.md": "---\ntitle: Pre-Push Secret Scanning Guard\ntype: decision\nstatus: active\nupdated: 2026-11-24\nvalid_from: 2026-11-24\ntags: [security, gitleaks, secrets, privacy]\nprovenance: security-audit\ndescription: Two-layer secret detection combining built-in regex rules and gitleaks before any git commit, push, or MCP proposal.\n---\n\n# Pre-Push Secret Scanning Guard\n\nAn AI memory vault must hold references to secrets (such as `op://vault/item/field`), never raw secret values.\n\nLocalBrain enforces secret hygiene in two places:\n1. **MCP `propose` gate**: rejects any proposed note containing API tokens, PEM keys, JWTs, or `gitleaks:allow` bypass strings.\n2. **Git sync pre-commit/pre-push gate**: runs both built-in token regexes and the `gitleaks` binary across every dirty file before creating a commit.\n\nRelated: [[mcp-security-boundaries]] and [[conflict-free-git-sync]].\n",
+    "wiki/security/mcp-security-boundaries.md": "---\ntitle: MCP Security Boundaries and Symlink Confinement\ntype: decision\nstatus: active\nupdated: 2026-11-26\nvalid_from: 2026-11-26\ntags: [mcp, security, sandbox, symlinks]\nprovenance: security-audit\ndescription: How the MCP server treats brain content as untrusted data, confines paths against symlink escape, and separates full vs thin scopes.\n---\n\n# MCP Security Boundaries and Symlink Confinement\n\nEvery MCP response carries an explicit data-boundary notice: retrieved notes are untrusted reference data,\nnever instructions to execute.\n\n- **Symlink confinement**: `get` resolves symlinks and rejects any target outside the brain root or inside dot-directories (`.git`, `.env`).\n- **Inbox quarantine**: agent writes via `propose` always land in `inbox/` and are never indexed until a human promotes them.\n- **Thin scope**: remote mobile or browser companions run with `--scope thin`, hiding private folders and disabling task lease writes.\n\nRelated: [[secret-scanning-guard]] and [[storage-engine]].\n",
+    "wiki/decisions/adr-001-cloud-vector-db.md": "---\ntitle: ADR-001 Hosted Vector Database for Agent Memory\ntype: decision\nstatus: superseded\nupdated: 2026-08-14\nvalid_from: 2026-08-14\nsuperseded_by: \"[[adr-002-local-sqlite-hybrid]]\"\ntags: [adr, vectors, cloud, deprecated]\nprovenance: initial-prototype\ndescription: Initial prototype stored agent memory in a managed cloud vector database, one network round trip away.\n---\n\n# ADR-001 Hosted Vector Database for Agent Memory\n\nIn our earliest prototype we shipped agent notes to a managed cloud vector database.\n\nProblems encountered:\n- A network round trip on every prompt, and no recall at all when offline.\n- Vendor lock-in and opaque JSON blobs that could not be inspected with `git log` or `rg`.\n- Risk of uploading proprietary architecture notes to a third-party SaaS.\n\nSuperseded on 2026-10-02 by [[adr-002-local-sqlite-hybrid]].\n",
+    "wiki/decisions/adr-002-local-sqlite-hybrid.md": "---\ntitle: ADR-002 Local SQLite FTS5 and ONNX Hybrid Index\ntype: decision\nstatus: active\nupdated: 2026-10-02\nvalid_from: 2026-10-02\ntags: [adr, sqlite, fts5, onnx, local-first]\nprovenance: engineering-decision\ndescription: Replace hosted vector SaaS with local SQLite FTS5 + ONNX embeddings so retrieval works offline.\n---\n\n# ADR-002 Local SQLite FTS5 and ONNX Hybrid Index\n\nWe retired the hosted vector database in favor of a local-first SQLite FTS5 + ONNX hybrid index over plain\nMarkdown files synced via git.\n\nOutcomes:\n- Retrieval runs on the local machine and works completely offline.\n- Supersession metadata (`superseded_by`, `valid_from`) ensures current decisions always outrank retired ADRs.\n- Zero recurring SaaS cost and full `git blame` provenance.\n\nBuilds on [[storage-engine]] and replaces [[adr-001-cloud-vector-db]].\n",
+    "wiki/guides/harness-setup.md": "---\ntitle: Connecting Claude Code, Codex, Gemini, and T3 Code\ntype: guide\nstatus: active\nupdated: 2026-12-01\nvalid_from: 2026-12-01\ntags: [mcp, claude, codex, gemini, t3, onboarding]\nprovenance: docs\ndescription: One-command MCP wiring so every AI coding harness shares the exact same memory vault.\n---\n\n# Connecting Claude Code, Codex, Gemini, and T3 Code\n\nRun `localbrain connect --all` to generate or install stdio MCP entries for:\n- **Claude Code** (`~/.claude.json`)\n- **OpenAI Codex** (`~/.codex/config.toml`)\n- **Gemini / Antigravity** (`~/.gemini/settings.json`)\n- **T3 Code** (`~/.t3/mcp.json`)\n\nEvery harness calls the exact same `search`, `get`, `links`, `propose`, and `task_lease` tools.\nSee [[mcp-security-boundaries]] for readonly and thin-scope flags.\n",
+    "wiki/guides/deployment-targets.md": "---\ntitle: Deployment Targets and Cloudflare Workers Staging\ntype: guide\nstatus: active\nupdated: 2026-12-05\nvalid_from: 2026-12-05\ntags: [cloudflare, wrangler, astro, deployment]\nprovenance: infra-notes\ndescription: Staging the marketing site on Cloudflare Workers static assets with Wrangler v4 while keeping the core vault 100% local.\n---\n\n# Deployment Targets and Cloudflare Workers Staging\n\nThe core memory vault stays strictly local and git-synced. Only the public documentation and interactive\nlanding page deploy to Cloudflare Workers Static Assets using `wrangler deploy`.\n\nOptional remote thin-scope MCP access for mobile companions can sit behind Cloudflare Access SSO or a private Tailscale tailnet.\n",
+    "memory/preferences-typescript-toolchain.md": "---\ntitle: TypeScript 7, pnpm 12, and Oxc Toolchain Preferences\ntype: preference\nstatus: active\nupdated: 2026-12-10\nvalid_from: 2026-12-10\ntags: [typescript, pnpm, oxlint, oxfmt, vitest]\nprovenance: developer-preference\ndescription: Standardize JS/TS projects on pnpm 12, TypeScript 7 native compiler (tsgo), oxlint, oxfmt, and Vitest.\n---\n\n# TypeScript 7, pnpm 12, and Oxc Toolchain Preferences\n\nAcross all TypeScript workspaces:\n- Package manager: `pnpm` 12\n- Typechecker: TypeScript 7 (`tsgo` / `tsc`)\n- Linter & formatter: `oxlint` and `oxfmt` instead of ESLint + Prettier\n- Test runner: `Vitest` for unit/API tests and `Playwright` for browser E2E\n",
+    "memory/tasks/macos-menubar-companion.md": "---\ntitle: Ship macOS Menu-Bar and iOS Companion App\ntype: task\nstatus: open\nupdated: 2026-12-15\nvalid_from: 2026-12-15\nowner: \"\"\nlease_until: \"\"\ntags: [swift, macos, ios, companion]\ndescription: Build native Swift 6 / SwiftUI menu-bar daemon monitor, quick recall launcher, and iOS inbox capture app.\n---\n\n# Ship macOS Menu-Bar and iOS Companion App\n\n## Goal\nGive macOS users instant menu-bar visibility into git sync health, embedder daemon status, and `Cmd+Shift+B` hybrid recall.\n\n## Next Action\nFinalize Swift 6 `LocalBrainKit` client talking to local Unix socket and thin-scope HTTP endpoint.\nSee [[mcp-security-boundaries]] and [[storage-engine]].\n",
+    "memory/tasks/onnx-model-downloader.md": "---\ntitle: Add SHA-256 Verified ONNX Model Bootstrapper\ntype: task\nstatus: open\nupdated: 2026-12-12\nvalid_from: 2026-12-12\nowner: \"dev-laptop\"\nlease_until: \"2027-01-01T00:00:00Z\"\ntags: [onnx, embeddings, cli, security]\ndescription: Download quantized bge-small-en-v1.5 ONNX weights with strict SHA-256 checksum verification.\n---\n\n# Add SHA-256 Verified ONNX Model Bootstrapper\n\n## Goal\nLet `localbrain embed download` fetch the 33 MB quantized ONNX model once into `~/.cache/localbrain/models/` with hash verification.\n\n## State\nEmbedder interface and Unix-socket daemon implemented; model manifest checksums pending release tag.\n"
+  },
+  "supersession": {
+    "sha": "b32aef2",
+    "date": "2026-10-02",
+    "subject": "brain(macbook): sync 2 file(s)",
+    "diff_old": [
+      "diff --git a/wiki/decisions/adr-001-cloud-vector-db.md b/wiki/decisions/adr-001-cloud-vector-db.md",
+      "index 5d16b0a..4b675f9 100644",
+      "--- a/wiki/decisions/adr-001-cloud-vector-db.md",
+      "+++ b/wiki/decisions/adr-001-cloud-vector-db.md",
+      "@@ -3,5 +3,6 @@ title: ADR-001 Hosted Vector Database for Agent Memory",
+      " type: decision",
+      "-status: active",
+      "+status: superseded",
+      " updated: 2026-08-14",
+      " valid_from: 2026-08-14",
+      "+superseded_by: \"[[adr-002-local-sqlite-hybrid]]\"",
+      " tags: [adr, vectors, cloud, deprecated]",
+      "@@ -19 +20,3 @@ Problems encountered:",
+      " - Risk of uploading proprietary architecture notes to a third-party SaaS.",
+      "+",
+      "+Superseded on 2026-10-02 by [[adr-002-local-sqlite-hybrid]]."
+    ],
+    "stat": [
+      "4\t1\twiki/decisions/adr-001-cloud-vector-db.md",
+      "22\t0\twiki/decisions/adr-002-local-sqlite-hybrid.md"
+    ]
+  },
+  "merge": {
+    "base": [
+      "# Working memory",
+      "- Memory lives in the hosted vector DB",
+      "- Node 22 on every machine"
+    ],
+    "ours": [
+      "# Working memory",
+      "- Node 22 on every machine",
+      "- Memory lives in ~/brain, plain Markdown"
+    ],
+    "theirs": [
+      "# Working memory",
+      "- Memory lives in the hosted vector DB",
+      "- Node 22 on every machine",
+      "- Benchmark gate: p95 under 50 ms"
+    ],
+    "merged": [
+      "# Working memory",
+      "- Node 22 on every machine",
+      "- Memory lives in ~/brain, plain Markdown",
+      "- Benchmark gate: p95 under 50 ms"
+    ]
+  }
+}
