@@ -1,37 +1,74 @@
-# LocalBrain — Gate 3 MCP & Developer Directory Dossier
+# LocalBrain: Directory and Backlink Dossier
 
 > **Status:** Drafts only. Do **not** submit externally or open upstream PRs until launch approval is given.
 > **Canonical URL:** `https://localbrain.iglustar.io`
 > **Repository:** `https://github.com/eeschimosu/localbrain` (MIT)
 > **Privacy Policy:** `https://localbrain.iglustar.io/privacy`
-> **Live Read-Only Demo MCP:** `POST https://localbrain.iglustar.io/mcp` (discovery: `/.well-known/mcp.json`, `/openapi.json`, `/llms.txt`)
+> **Live read-only demo MCP:** `POST https://localbrain.iglustar.io/mcp` (discovery: `/.well-known/mcp.json`, `/openapi.json`, `/llms.txt`)
+
+Submission routes were checked on 24 December 2026. The mcp.so and PulseMCP submit pages blocked automated checks, so match the payloads below to the live forms by hand. Launch posts, the harness support table and the go / no-go gate are in [`LAUNCH_PACK.md`](LAUNCH_PACK.md).
 
 ---
 
-## 1. Shared Canonical Metadata
-
-Use these consistent facts across every listing:
+## 1. Shared metadata
 
 - **Name:** LocalBrain
-- **One-liner (78 chars):** Local-first, git-synced AI memory (SQLite FTS5 + ONNX + MCP) for coding agents
-- **Tagline (57 chars):** One git-synced Markdown brain for every AI coding agent.
-- **License:** MIT Open Source
-- **Runtime:** Python 3.12+ (zero required dependencies; optional `onnxruntime` for `bge-small-en-v1.5`)
-- **MCP Transports:** `stdio` (`localbrain-mcp`), Streamable HTTP (`localbrain mcp --http`), live public read-only demo (`POST https://localbrain.iglustar.io/mcp`)
-- **MCP Tools (Local Full Scope):** `search`, `get`, `links`, `recent`, `where`, `task_list`, `task_lease`, `propose`, `health`
-- **MCP Tools (Public Demo Read-Only):** `search`, `get`, `graph`
-- **Measured Benchmarks (`benchmarks/run_bench.py`, SQLite WAL + FTS5 + `hashed-256` RRF):**
-  - 100 notes: `4.29 ms` p50 / `4.69 ms` p95
-  - 500 notes: `15.84 ms` p50 / `18.59 ms` p95
-  - 1,000 notes: `29.88 ms` p50 / `38.99 ms` p95
+- **One-liner:** Git-synced Markdown memory for coding agents, searched locally over MCP
+- **Tagline:** One git-synced Markdown memory for all your coding agents
+- **License:** MIT
+- **Runtime:** Python 3.12+ on macOS and Linux, with no required dependencies. Optional ONNX Runtime support for `bge-small-en-v1.5`.
+- **Works with:** Claude Code, Cursor, Codex, Antigravity / Gemini, Windsurf (now Devin Desktop), T3 Code
+- **Transports:** `stdio` (`localbrain-mcp`) and Streamable HTTP (`localbrain mcp --http`)
+- **Local MCP tools:** `search`, `get`, `links`, `recent`, `where`, `task_list`, `task_lease`, `propose`, `health`
+- **Public demo tools:** `search`, `get`, `graph`
+
+**Install:**
+
+```bash
+uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain
+# or
+nix profile install github:eeschimosu/localbrain && localbrain init ~/brain
+```
+
+**Benchmarks** (`benchmarks/run_bench.py`, synthetic notes, SQLite WAL + FTS5 + `hashed-256` vectors, 24 warm queries per scale, p95 must stay under 50 ms):
+
+| Notes | Hybrid p50 | Hybrid p95 | BM25-only p50 | Index build |
+|---|---:|---:|---:|---:|
+| 100 | 4.30 ms | 6.30 ms | 2.76 ms | 68.9 ms |
+| 500 | 12.55 ms | 18.46 ms | 5.16 ms | 317 ms |
+| 1,000 | 23.03 ms | 33.09 ms | 7.93 ms | 734 ms |
+
+**Standard client config:**
+
+```json
+{
+  "mcpServers": {
+    "localbrain": {
+      "type": "stdio",
+      "command": "localbrain-mcp",
+      "args": [],
+      "env": {
+        "LOCALBRAIN_ROOT": "/path/to/your/brain"
+      }
+    }
+  }
+}
+```
 
 ---
 
-## 2. MCP Directories
+## 2. MCP directories
+
+| Directory | Route | Needs first |
+|---|---|---|
+| Official MCP Registry | `mcp-publisher` CLI | PyPI release with the `mcp-name` marker |
+| Glama | Claim the GitHub repository | Public repository |
+| `awesome-mcp-servers` | Pull request | Glama listing and a backlink to it |
+| mcp.so | Web form | Nothing |
+| PulseMCP | Web form, or picked up from the official registry | Nothing |
+| Smithery | Closed as far as we can tell | See 2.4 |
 
 ### 2.1 `mcp.so`
-
-**Submission JSON / Form Payload:**
 
 ```json
 {
@@ -42,105 +79,102 @@ Use these consistent facts across every listing:
   "privacy_url": "https://localbrain.iglustar.io/privacy",
   "license": "MIT",
   "category": "Knowledge & Memory",
-  "tags": ["memory", "knowledge-graph", "sqlite", "fts5", "onnx", "git", "local-first", "gitleaks"],
+  "tags": ["memory", "markdown", "git", "sqlite", "fts5", "local-first", "coding-agents"],
   "transports": ["stdio", "streamable-http"],
   "remote_demo_endpoint": "https://localbrain.iglustar.io/mcp",
   "mcp_manifest": "https://localbrain.iglustar.io/.well-known/mcp.json",
-  "short_description": "Local-first, git-synced Markdown memory appliance with SQLite FTS5 + ONNX hybrid search, supersession time-travel, gitleaks guard, and MCP server.",
-  "install_command": "uvx --from git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine localbrain init ~/brain",
-  "mcp_config": {
-    "mcpServers": {
-      "localbrain": {
-        "type": "stdio",
-        "command": "localbrain-mcp",
-        "args": [],
-        "env": {
-          "LOCALBRAIN_ROOT": "/path/to/your/brain"
-        }
-      }
-    }
-  }
+  "short_description": "Git-synced Markdown memory for coding agents, with local hybrid search that ranks current decisions above replaced ones.",
+  "install_command": "uv tool install \"git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine\" && localbrain init ~/brain",
+  "install_command_nix": "nix profile install github:eeschimosu/localbrain && localbrain init ~/brain"
 }
 ```
 
+If the form asks for a client config, use the one in section 1.
+
 **Copy:**
-> LocalBrain gives Claude Code, Cursor, Codex, Gemini, and T3 Code one private, git-synced Markdown brain with sub-50 ms SQLite FTS5 + local ONNX hybrid search. Notes stay plain `.md` files in your own git repo; each machine builds a disposable index outside git (`~/.cache/localbrain/`). Includes supersession chains (`superseded_by` + `--as-of` time-travel), a `merge=lines` 3-way git sync driver, symlink confinement, `inbox/` quarantine, thin-scope filtering, and built-in secret rules + `gitleaks` before every write or push.
 
----
+> LocalBrain gives Claude Code, Cursor, Codex, Antigravity / Gemini, Windsurf and T3 Code one shared memory: Markdown files in your own git repo. Each machine builds its own SQLite index. In the repo's benchmark, hybrid search took 4.30 ms p50 at 100 notes, 12.55 ms at 500 and 23.03 ms at 1,000. Search ranks current decisions above the ones they replaced, and `--as-of` shows what was true on an earlier date. Notes written by agents wait in an inbox for review, and secret rules run before every proposal and sync.
 
-### 2.2 `Glama.ai`
+### 2.2 Glama
 
-**Suggested `glama.json` (optional repo-root descriptor when claiming on Glama):**
+Glama's published `glama.json` schema defines one field, `maintainers`. Everything else comes from the repository and README.
 
 ```json
 {
   "$schema": "https://glama.ai/mcp/schemas/server.json",
-  "maintainers": ["eeschimosu"],
-  "name": "LocalBrain",
-  "description": "Local-first, git-synced AI memory MCP server backed by plain Markdown, SQLite FTS5, and local ONNX embeddings.",
-  "homepage": "https://localbrain.iglustar.io",
-  "privacyPolicyUrl": "https://localbrain.iglustar.io/privacy",
-  "repository": "https://github.com/eeschimosu/localbrain",
-  "license": "MIT",
-  "transports": ["stdio", "streamable-http"],
-  "tools": [
-    "search",
-    "get",
-    "links",
-    "recent",
-    "where",
-    "task_list",
-    "task_lease",
-    "propose",
-    "health"
+  "maintainers": ["eeschimosu"]
+}
+```
+
+- [ ] Add `glama.json` to the repository root and claim the server.
+- [ ] Check that Glama lists all nine local tools.
+- [ ] Add the Glama badge or link to `README.md`. The `awesome-mcp-servers` PR depends on it.
+
+**Copy, if a description is requested:**
+
+> Shared memory for coding agents, stored as Markdown in your own git repo. Runs locally over stdio (`localbrain-mcp`) or Streamable HTTP. Search returns short pointers with a path, line and `superseded_by`, so agents read only what they need. Hybrid p50 was 23.03 ms over 1,000 synthetic notes. No telemetry. Privacy policy: `https://localbrain.iglustar.io/privacy`.
+
+### 2.3 Official MCP Registry
+
+PulseMCP and other directories draw on this registry, so it is worth doing early. It accepts PyPI packages from `pypi.org` only. The package README must contain `<!-- mcp-name: io.github.eeschimosu/localbrain -->`.
+
+**Draft `server.json`:**
+
+```json
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.eeschimosu/localbrain",
+  "title": "LocalBrain",
+  "description": "Git-synced Markdown memory for coding agents, with local search that knows what was replaced.",
+  "version": "0.1.0",
+  "websiteUrl": "https://localbrain.iglustar.io",
+  "repository": {
+    "url": "https://github.com/eeschimosu/localbrain",
+    "source": "github",
+    "subfolder": "packages/engine"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "localbrain",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }],
+      "environmentVariables": [
+        {
+          "name": "LOCALBRAIN_ROOT",
+          "description": "Path to your LocalBrain vault",
+          "isRequired": true
+        }
+      ]
+    }
   ]
 }
 ```
 
-**Submission Copy:**
-> Plain Markdown in git as the single source of truth for AI coding agents. LocalBrain runs locally over stdio (`localbrain-mcp`) or Streamable HTTP (`localbrain mcp --http`), returning compact pointer hits (`path`, `line`, `score`, `superseded_by`) in under 30 ms p50 across 1,000 notes. Zero cloud lock-in, zero telemetry, symlink-confined reads, `inbox/` quarantine for agent proposals, and mandatory `gitleaks` scanning before git sync. Try the live read-only Streamable HTTP demo at `https://localbrain.iglustar.io/mcp`.
+The `mcp` argument matters: `uvx localbrain` alone starts the CLI, not the MCP server. Run `mcp-publisher validate` before `mcp-publisher publish`.
 
----
+### 2.4 Smithery
 
-### 2.3 `Smithery.ai`
+**Do not schedule this one.** Smithery is now part of Arcade. Its [notice](https://smithery.ai/future) says that accounts, API keys, the CLI and the connection service stopped on 31 October 2026, and that the site remains as a public directory of curated servers. The old submission page (`smithery.ai/new`) returns 404, and we found no replacement.
 
-**Directory Metadata JSON / Config Reference:**
+Keep this metadata in case submissions reopen:
 
 ```json
 {
-  "qualifiedName": "eeschimosu/localbrain",
   "displayName": "LocalBrain",
-  "description": "Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP) for Claude Code, Cursor, Codex, and Gemini.",
+  "description": "Git-synced Markdown memory for Claude Code, Cursor, Codex, Antigravity / Gemini, Windsurf and T3 Code. Hybrid search p50: 4.30 ms at 100 notes, 12.55 ms at 500, 23.03 ms at 1,000.",
   "homepage": "https://localbrain.iglustar.io",
   "privacyUrl": "https://localbrain.iglustar.io/privacy",
   "repository": "https://github.com/eeschimosu/localbrain",
   "license": "MIT",
-  "remoteUrl": "https://localbrain.iglustar.io/mcp",
-  "wellKnown": "https://localbrain.iglustar.io/.well-known/mcp.json",
-  "runtime": "python",
-  "startCommand": {
-    "type": "stdio",
-    "command": "uvx",
-    "args": [
-      "--from",
-      "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine",
-      "localbrain-mcp"
-    ],
-    "env": {
-      "LOCALBRAIN_ROOT": "/path/to/your/brain"
-    }
-  }
+  "demoUrl": "https://localbrain.iglustar.io/mcp",
+  "install": "uv tool install \"git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine\" && localbrain init ~/brain"
 }
 ```
 
-**Submission Copy:**
-> Connect Claude Code, Cursor, Codex, and Gemini to one private Markdown vault synced with git. LocalBrain combines SQLite FTS5 BM25 with local embeddings (optional quantized ONNX `bge-small-en-v1.5` or zero-dependency `hashed-256`), resolves ADR supersession chains with `--as-of` time-travel, coordinates multi-agent work with atomic task leases, and enforces symlink confinement + `gitleaks` secret scanning on every proposal and push.
-
----
-
-### 2.4 `PulseMCP`
-
-**Submission Metadata:**
+### 2.5 PulseMCP
 
 ```json
 {
@@ -151,319 +185,261 @@ Use these consistent facts across every listing:
   "mcp_endpoint_demo": "https://localbrain.iglustar.io/mcp",
   "category": "Knowledge Base & Memory",
   "license": "MIT",
-  "summary": "Zero-dependency Python MCP server turning any git-synced Markdown folder into a sub-50 ms hybrid FTS5 + ONNX shared memory for AI coding agents, complete with supersession ranking, merge=lines sync, and gitleaks protection."
+  "install_command": "uv tool install \"git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine\" && localbrain init ~/brain",
+  "summary": "A local MCP server that lets Claude Code, Cursor, Codex, Antigravity / Gemini, Windsurf and T3 Code share one folder of Markdown notes in git. Python 3.12+, no required dependencies. Hybrid search p50: 4.30 ms at 100 notes, 12.55 ms at 500, 23.03 ms at 1,000."
 }
 ```
 
----
+Check whether PulseMCP already lists LocalBrain before submitting. If it does, claim and correct that entry.
 
-### 2.5 `awesome-mcp-servers` PR Draft (`punkpeye/awesome-mcp-servers` & `modelcontextprotocol/servers`)
+### 2.6 `awesome-mcp-servers` PR draft
 
-**PR Title:**
-`Add LocalBrain — local-first, git-synced AI memory MCP server (SQLite FTS5 + ONNX)`
+Target: [`punkpeye/awesome-mcp-servers`](https://github.com/punkpeye/awesome-mcp-servers) only. `modelcontextprotocol/servers` has retired its third-party list in favour of the official registry.
 
-**Markdown Entry (under `Knowledge & Memory`):**
+The repository's contributing guide requires a backlink to the project's Glama listing. Confirm the badge URL after Glama has assigned one.
+
+**PR title:** `Add eeschimosu/localbrain to Knowledge & Memory`
+
+**Entry** (Knowledge & Memory, in alphabetical order):
+
 ```markdown
-- [eeschimosu/localbrain](https://github.com/eeschimosu/localbrain) 🐍 🏠 - Local-first, git-synced Markdown memory appliance with SQLite FTS5 + local ONNX hybrid search, ADR supersession (`--as-of` time-travel), conflict-free `merge=lines` sync, and pre-push `gitleaks` guard ([live read-only MCP demo](https://localbrain.iglustar.io)).
+- [eeschimosu/localbrain](https://github.com/eeschimosu/localbrain) [![eeschimosu/localbrain MCP server](https://glama.ai/mcp/servers/eeschimosu/localbrain/badges/score.svg)](https://glama.ai/mcp/servers/eeschimosu/localbrain) 🐍 🏠 🍎 🐧 - Shared memory for coding agents, stored as Markdown in your own git repo. Local SQLite FTS5 and vector search ranks current decisions above replaced ones, with date-based lookups and an inbox for agent-written notes.
 ```
 
-**PR Body:**
+**PR body:**
+
 ```markdown
-## Summary
-Adds **LocalBrain** (`eeschimosu/localbrain`, MIT) under **Knowledge & Memory**.
+Adds LocalBrain, an MIT-licensed MCP server that runs locally, to Knowledge & Memory.
 
-## Highlights
-- **Local-first & zero cloud lock-in:** Plain Markdown in git is canon; disposable SQLite WAL (FTS5 + local ONNX / hashed-256 vectors) index lives in `~/.cache/localbrain/`.
-- **Pointer-first hybrid recall:** Sub-50 ms p95 across 1,000 notes (`4.29 ms` p50 at 100 notes, `29.88 ms` p50 at 1,000 notes).
-- **Supersession & time-travel:** Multi-hop `superseded_by` resolution promotes current ADRs above superseded ones; `--as-of YYYY-MM-DD` restores historical truth.
-- **Security boundaries:** Symlink confinement (`confine_path`), `inbox/` quarantine for agent writes, `--scope thin` directory isolation, and built-in secret rules + `gitleaks` anti-bypass guard.
-- **Live read-only demo:** `POST https://localbrain.iglustar.io/mcp` (discovery at `https://localbrain.iglustar.io/.well-known/mcp.json`).
-```
+- **What it does:** lets several coding agents search and propose notes in one git-synced Markdown folder
+- **Tested clients:** [list only the clients checked in the launch gate, with versions]
+- **Install:** `uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain`, or `nix profile install github:eeschimosu/localbrain && localbrain init ~/brain`
+- **Platforms:** macOS and Linux, Python 3.12+
+- **Benchmark:** hybrid p50 of 4.30 ms at 100 notes, 12.55 ms at 500 and 23.03 ms at 1,000 (synthetic notes, script in the repo)
+- **Demo:** read-only endpoint at `POST https://localbrain.iglustar.io/mcp`
+- **Privacy policy:** https://localbrain.iglustar.io/privacy
+- **Glama backlink:** [link to the README section that contains it]
 
----
-
-## 3. Launch Platforms
-
-### 3.1 Show HN
-
-**Title (77 chars):**
-`Show HN: LocalBrain – Local-first, git-synced AI memory (SQLite FTS5 + MCP)`
-
-**URL:**
-`https://localbrain.iglustar.io`
-
-**Founder First Comment:**
-```markdown
-Hi HN! I built LocalBrain because every time I switched between Claude Code, Codex, Cursor, or another machine, my AI coding agents forgot architectural decisions we had already settled—or worse, recalled an old decision that had been superseded months ago.
-
-I didn't want to ship proprietary engineering notes to a hosted vector SaaS, so LocalBrain keeps plain Markdown in your own git repo as the sole source of truth:
-
-- **Disposable local index outside git:** Each machine builds a SQLite WAL database in `~/.cache/localbrain/` combining FTS5 BM25 (`porter unicode61`) and local embeddings (optional quantized ONNX `bge-small-en-v1.5` over a Unix socket daemon, or a zero-dep `hashed-256` fallback) fused with Reciprocal Rank Fusion (k=40).
-- **Pointer-first retrieval + supersession:** `search` returns compact `{ path, line, title, score, superseded_by }` pointers instead of dumping megabytes into the context window. Notes can declare `superseded_by: "[[adr-002]]"` and `valid_from`; search automatically promotes the successor, and `--as-of YYYY-MM-DD` lets you time-travel to what was true earlier.
-- **Conflict-free multi-machine git sync:** A custom `merge=lines` 3-way git merge driver keeps deleted lines deleted (avoiding `merge=union`'s line-resurrection bug) while preserving additions from both hosts. Unresolvable prose conflicts write a `.conflict-<host>-<timestamp>` sidecar instead of committing `<<<<<<<` markers.
-- **Defense-in-depth security:** Symlink-confined reads, `inbox/` quarantine (agent-proposed notes are never indexed until promoted by a human), `--scope thin` directory isolation, and built-in secret rules + `gitleaks` (explicitly rejecting `gitleaks:allow` markers) before commits or pushes.
-
-Measured locally with `benchmarks/run_bench.py` (24 warm queries per scale, SQLite WAL + FTS5 + `hashed-256`):
-- 100 notes: 4.29 ms p50 / 4.69 ms p95
-- 500 notes: 15.84 ms p50 / 18.59 ms p95
-- 1,000 notes: 29.88 ms p50 / 38.99 ms p95
-
-The core engine is pure Python 3.12+ stdlib (zero required dependencies, MIT licensed) and exposes a JSON-RPC 2.0 MCP server (`stdio` + Streamable HTTP) plus a local Hono + React Explorer.
-
-Interactive playground (and a live read-only Streamable HTTP `/mcp` endpoint you can curl directly): https://localbrain.iglustar.io
-GitHub: https://github.com/eeschimosu/localbrain
-
-Happy to answer questions about the SQLite FTS5 weighting, supersession resolution, or the `merge=lines` git driver!
+I maintain this project.
 ```
 
 ---
+
+## 3. Launch platforms
+
+The full launch copy lives in [`LAUNCH_PACK.md`](LAUNCH_PACK.md) so there is only one version to maintain.
+
+### 3.1 Hacker News
+
+- **Title:** `Show HN: LocalBrain – Git-synced Markdown memory for coding agents`
+- **URL:** `https://localbrain.iglustar.io`
+- **Repository link in the first comment:** `https://github.com/eeschimosu/localbrain`
+- **Numbers to use:** 23.03 ms p50 and 33.09 ms p95 at 1,000 synthetic notes; 7.93 ms p50 with BM25 only
+- **First comment:** the maintainer writes it by hand, because HN does not allow generated or AI-edited text
 
 ### 3.2 Product Hunt
 
 - **Name:** LocalBrain
-- **Tagline (57 chars):** One git-synced Markdown brain for every AI coding agent.
-- **Topics:** Developer Tools, Artificial Intelligence, Open Source, Productivity, Git
+- **Tagline:** `One git-synced Markdown memory for all your coding agents`
+- **Topics:** Developer Tools, Open Source, Artificial Intelligence, GitHub
 - **Website:** `https://localbrain.iglustar.io`
-- **GitHub:** `https://github.com/eeschimosu/localbrain`
-- **Pricing:** Free / Open Source (MIT)
-
-**Short Description (246 chars):**
-> Give Claude Code, Cursor, Codex, and Gemini one private, git-synced Markdown memory with sub-50 ms SQLite FTS5 + ONNX search, ADR supersession time-travel, conflict-free multi-machine git sync, and mandatory gitleaks secret scanning. Zero cloud lock-in.
-
-**Maker First Comment:**
-> Hey Product Hunt! Every AI coding agent starts fresh—and switching between Claude Code, Cursor, Codex, or a second laptop means repeating your architecture decisions over and over.
->
-> We built **LocalBrain** (MIT open source) so plain Markdown in your own git repo is your shared AI memory:
-> 1. **Fast local hybrid recall:** SQLite FTS5 BM25 + local ONNX/hashed vectors run in `4.29 ms` p50 (100 notes) to `29.88 ms` p50 (1,000 notes) with zero cloud round-trips.
-> 2. **Supersession & `--as-of` time-travel:** When `ADR-002` supersedes `ADR-001`, agents automatically get the current decision first—while still letting you query historical state.
-> 3. **Safe multi-machine sync:** Custom `merge=lines` git driver + built-in secret rules & `gitleaks` guard block accidental API keys before they ever reach a remote.
-> 4. **One-command connect:** `localbrain connect --harness all` wires up Claude Code, Codex, Gemini, and T3 Code to the same local MCP server.
->
-> Try the live interactive playground (no signup required) at https://localbrain.iglustar.io — would love your feedback!
-
-**Gallery Shot List:**
-1. Hero + Live Playground in Light Mode (default) showing `ADR-002` superseding `ADR-001` with line numbers.
-2. Interactive `--as-of 2026-09-01` time-travel toggle + wikilink knowledge graph.
-3. Scroll trace showing FTS5 BM25 + dense vector RRF fusion (`k=40`) and latency telemetry.
-4. `merge=lines` conflict-free git sync + `gitleaks` pre-push block terminal output.
-5. Local Hono + React Memory Explorer (`127.0.0.1`) + Dark Mode toggle comparison.
+- **Privacy:** `https://localbrain.iglustar.io/privacy`
+- **Pricing:** Free, MIT
+- **Description, maker comment and shot list:** [`LAUNCH_PACK.md`, section 4](LAUNCH_PACK.md#4-product-hunt)
 
 ---
 
-## 4. Software Directories
+## 4. Software directories
 
 ### 4.1 AlternativeTo
 
 - **Name:** LocalBrain
 - **URL:** `https://localbrain.iglustar.io`
-- **Source Code:** `https://github.com/eeschimosu/localbrain`
-- **License:** Open Source (MIT)
-- **Platforms:** macOS, Linux, Self-Hosted
-- **Alternative To:** Mem0, Zep, Obsidian Sync, Pinecone, LangChain Memory, Notion AI
-- **Tags:** `ai-memory`, `mcp-server`, `local-first`, `markdown`, `git-sync`, `sqlite-fts5`, `open-source`
+- **Source code:** `https://github.com/eeschimosu/localbrain`
+- **Privacy policy:** `https://localbrain.iglustar.io/privacy`
+- **License:** Open source (MIT)
+- **Platforms:** macOS, Linux, self-hosted
+- **Alternative to:** Mem0, Zep
+- **Tags:** `ai-memory`, `mcp-server`, `local-first`, `markdown`, `git-sync`, `sqlite`
 - **Description:**
-  > LocalBrain is a local-first, open-source AI memory engine and Model Context Protocol (MCP) server that keeps plain Markdown files in your own git repository as the sole source of truth. Each machine maintains a disposable SQLite FTS5 + local ONNX embedding index outside git for sub-50 ms hybrid search across Claude Code, Cursor, Codex, Gemini, and T3 Code, complete with ADR supersession tracking, `--as-of` time-travel queries, a conflict-free `merge=lines` git driver, and mandatory `gitleaks` secret scanning.
+
+  > LocalBrain is an open-source memory for coding agents. Your notes stay as Markdown files in your own git repository. Each computer builds a local SQLite index, and agents search it through the Model Context Protocol (MCP).
+  >
+  > It works with Claude Code, Cursor, Codex, Antigravity / Gemini, Windsurf and T3 Code. When one decision replaces another, search shows the current one first and labels the old one. You can also search as of an earlier date.
+  >
+  > In the project's benchmark, median hybrid search time was 4.30 ms for 100 notes, 12.55 ms for 500 and 23.03 ms for 1,000. Install with `uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine"` or `nix profile install github:eeschimosu/localbrain`. Requires Python 3.12 or newer.
 
 ### 4.2 SaaSHub
 
 - **Name:** LocalBrain
 - **Website:** `https://localbrain.iglustar.io`
 - **Repository:** `https://github.com/eeschimosu/localbrain`
-- **Category:** AI Developer Tools / Knowledge Management / MCP Servers
-- **Open Source:** Yes (MIT)
+- **Privacy policy:** `https://localbrain.iglustar.io/privacy`
+- **Category:** AI developer tools, knowledge management
+- **Pricing:** Free, open source (MIT)
 - **Summary:**
-  > Local-first, git-synced shared memory for AI coding agents. Replaces hosted vector RAG clouds with plain Markdown in git, local SQLite FTS5 + ONNX hybrid search (< 50 ms p95 at 1,000 notes), JSON-RPC 2.0 MCP server, and pre-push gitleaks secret scanning.
+
+  > Shared memory for Claude Code, Cursor, Codex, Antigravity / Gemini, Windsurf and T3 Code, kept as Markdown in your own git repo. Search runs on your machine: 4.30 ms p50 at 100 notes, 12.55 ms at 500 and 23.03 ms at 1,000 in the project's benchmark. Secret checks run before every sync. Install with uv or Nix on macOS and Linux.
 
 ---
 
-## 5. Community Posts (Tailored Drafts)
+## 5. Reddit
 
-### 5.1 `r/LocalLLaMA`
+The posts for r/ClaudeAI, r/LocalLLaMA and r/cursor are in [`LAUNCH_PACK.md`, section 5](LAUNCH_PACK.md#5-reddit). Read each subreddit's current rules while logged in before posting.
 
-**Title:**
-`LocalBrain (MIT): Local-first, git-synced Markdown memory for coding agents — SQLite FTS5 + local ONNX bge-small + MCP (<30ms p50 at 1k notes)`
+### r/ObsidianMD
 
-**Body:**
+**Title:** `Let coding agents search a folder of Markdown and [[wikilinks]] without a sync service (MIT, local)`
+
 ```markdown
-If you run multiple local or cloud coding agents across machines (Claude Code, Codex, Cursor, Gemini, etc.), keeping shared project context synced without shipping private notes to a hosted vector DB is surprisingly annoying.
+I'm the author. LocalBrain is a free command-line tool that lets coding agents search a folder of Markdown notes over MCP. It isn't an Obsidian plugin, but it reads the same kind of files: YAML frontmatter, `[[wikilinks]]` and plain Markdown.
 
-I open-sourced **LocalBrain** (MIT) to solve this with zero cloud dependencies:
+What may be useful for a vault:
 
-- **Plain Markdown in git is canon.** Every note, ADR, preference, and task is an ordinary `.md` file with YAML frontmatter.
-- **Disposable SQLite WAL index per machine (`~/.cache/localbrain/`):** Combines FTS5 BM25 (`porter unicode61`, weighted columns: filename/title/description/tags/body) with local dense embeddings fused via Reciprocal Rank Fusion (`k=40`).
-- **Zero-dep default + optional local ONNX daemon:** Works out of the box on Python 3.12+ stdlib using deterministic `hashed-256` feature vectors, or install `localbrain[embeddings]` to run quantized ONNX `bge-small-en-v1.5` resident on a `0600` Unix domain socket (`localbrain embed-serve`).
-- **Supersession & `--as-of` time-travel:** Notes declare `superseded_by: "[[adr-002]]"` + `valid_from`. Multi-hop chains resolve with cycle guards so agents see the active decision first instead of hallucinating deprecated architecture.
-- **Multi-machine sync & secret hygiene:** Custom `merge=lines` 3-way git merge driver (drops lines either machine deleted instead of resurrecting them like `merge=union`) + built-in secret rules and `gitleaks` before every push or MCP `propose`.
+- The search index lives in `~/.cache/localbrain/`, outside your notes
+- `localbrain index lint` reports links that don't resolve and missing frontmatter
+- `localbrain links <page>` lists links in both directions
+- `superseded_by: "[[new-note]]"` keeps an old note for history and ranks its replacement above it
+- Notes suggested by an agent go to `inbox/`, which isn't searched. To accept one, move it into your notes and change `status: proposed` to `active`
 
-**Real local benchmarks (`benchmarks/run_bench.py`, 24 warm queries/scale, `hashed-256`):**
-- 100 notes: `4.29 ms` p50 / `4.69 ms` p95
-- 500 notes: `15.84 ms` p50 / `18.59 ms` p95
-- 1,000 notes: `29.88 ms` p50 / `38.99 ms` p95
+What it does write: `localbrain init` adds a few config files and folders, and sync commits to git. Try it on a copy of your vault first.
+
+It works with Claude Code, Cursor, Codex, Antigravity / Gemini, Windsurf and T3 Code, on macOS and Linux with Python 3.12+.
+
+    uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain
 
 Repo: https://github.com/eeschimosu/localbrain
-Live interactive demo + read-only HTTP `/mcp` playground: https://localbrain.iglustar.io
+Browser demo: https://localbrain.iglustar.io
 
-Curious what embedding models or chunking strategies people here prefer for 1k–10k personal engineering notes!
+Which frontmatter fields do you already use to mark a note as out of date?
 ```
 
 ---
 
-### 5.2 `r/ClaudeAI`
+## 6. Dev.to article draft
 
-**Title:**
-`I built an open-source, local-first MCP memory server (LocalBrain) so Claude Code shares one git-synced Markdown brain across laptops — with supersession + gitleaks guard`
+Edit this in the maintainer's own voice, and check DEV's current rules on AI-assisted writing before publishing.
 
-**Body:**
-```markdown
-One recurring frustration with Claude Code (especially when hopping between a laptop and a Linux workstation, or mixing Claude Code with Codex/Cursor): `CLAUDE.md` grows unwieldy, old architectural decisions linger in notes, and hosted memory services mean uploading private engineering context to a third-party cloud.
-
-I just open-sourced **LocalBrain** (MIT) — a zero-dependency Python CLI + JSON-RPC 2.0 MCP server backed by plain Markdown in git:
-
-1. **Pointer-first MCP recall (`search` → `get --lines`):** Instead of dumping huge files into Claude's context window, `search` returns compact `{ path, line, title, score, superseded_by }` pointers in ~4–30 ms locally; Claude only reads the exact lines it needs.
-2. **Supersession awareness:** Mark an old ADR with `superseded_by: "[[adr-002-local-sqlite-hybrid]]"` and `valid_from: 2026-10-15`. LocalBrain promotes the new decision automatically, while `--as-of 2026-09-01` lets you inspect historical decisions.
-3. **Safe agent writes (`inbox/` quarantine):** Claude can propose new learnings via MCP `propose`, which lands in `inbox/` with caller provenance and is **never indexed** until you promote it—preventing prompt-injection poisoning.
-4. **Built-in secret guard:** Blocks OpenAI/Anthropic keys, GitHub PATs, AWS keys, PEM blocks, and `gitleaks:allow` bypass markers before any proposal or `git push`.
-
-Quick config (`localbrain --root ~/brain connect --harness claude` generates this automatically):
-
-```json
-{
-  "mcpServers": {
-    "localbrain": {
-      "type": "stdio",
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": {
-        "LOCALBRAIN_ROOT": "/path/to/your/brain"
-      }
-    }
-  }
-}
-```
-
-- GitHub (MIT): https://github.com/eeschimosu/localbrain
-- Interactive demo & docs: https://localbrain.iglustar.io
-
-Would love feedback from anyone running multi-machine Claude Code setups!
-```
-
+````markdown
 ---
-
-### 5.3 `r/ObsidianMD`
-
-**Title:**
-`LocalBrain (MIT): Expose any git-synced Markdown / [[wikilink]] vault to Claude Code, Cursor & Codex via local SQLite FTS5 + MCP`
-
-**Body:**
-```markdown
-If you already keep engineering notes or a personal wiki in plain Markdown with YAML frontmatter and `[[wikilinks]]`, **LocalBrain** turns that git folder into a fast, local-first MCP memory server for AI coding agents without touching your files or requiring any cloud sync service.
-
-Key design choices built for Markdown-first workflows:
-- **Zero lock-in:** Your `.md` files and `[[wikilinks]]` remain untouched in git. The SQLite FTS5 + vector index lives strictly outside your vault in `~/.cache/localbrain/`.
-- **Supersession frontmatter:** Add `superseded_by: "[[new-note]]"` and `valid_from: YYYY-MM-DD` to keep old notes in your vault for history while making search automatically surface the current decision first.
-- **Link graph & lint:** `localbrain index lint` flags broken `[[wikilinks]]`, dangling supersessions, and missing frontmatter; `localbrain links <page>` traverses incoming and outgoing links.
-- **Line-level 3-way git sync (`merge=lines`) + conflict sidecars:** Sync across devices without `<<<<<<<` conflict markers corrupting Markdown notes, and run `gitleaks` before every push.
-- **Local Web Memory Explorer:** Optional localhost-only viewer with search and wikilink graph navigation.
-
-GitHub (MIT): https://github.com/eeschimosu/localbrain
-Live interactive playground (with wikilink graph + supersession demo): https://localbrain.iglustar.io
-```
-
----
-
-## 6. Dev.to Launch Article Draft
-
-```markdown
----
-title: "LocalBrain: Why Plain Markdown + SQLite FTS5 + Git Beats Hosted AI Memory Clouds"
+title: "What I learned building a git-synced memory for coding agents"
 published: false
-description: "How we built an open-source, sub-50 ms local-first AI memory appliance and MCP server for Claude Code, Cursor, Codex, and Gemini—with ADR supersession, conflict-free merge=lines git sync, and gitleaks protection."
-tags: ai, mcp, sqlite, opensource
-canonical_url: https://localbrain.iglustar.io/
+description: "Replaced decisions, a git merge that brings deleted lines back, and vector search with one Python function."
+tags: ai, python, git, opensource
 ---
 
-Every AI coding agent has amnesia the moment you open a new session, switch from Claude Code to Cursor or Codex, or move from your laptop to a Linux workstation.
+I use several coding agents, and they don't share a memory. I wanted one set of notes that all of them could read, in files I could open myself.
 
-The default industry answer is a hosted vector database or cloud memory SaaS. For personal engineering decisions, incident postmortems, and architecture runbooks, that introduces three deal-breakers:
+LocalBrain is the result. Notes are Markdown in a git repo. Each machine builds its own SQLite index, and agents search it through an MCP server. Here are the parts that turned out to be harder than they looked.
 
-1. **Privacy:** You are uploading proprietary technical context to a third-party cloud.
-2. **Stale truth:** Vector similarity happily retrieves an Architecture Decision Record from eight months ago that was explicitly superseded last month.
-3. **Lock-in:** If you cancel or go offline, your memory disappears behind an API.
+## Finding a note isn't enough
 
-We built **[LocalBrain](https://github.com/eeschimosu/localbrain)** (MIT open source) around a different premise: **plain Markdown in your own git repository is the sole source of truth.**
+Suppose ADR-001 chose a hosted vector database and ADR-002 later replaced it. A search for "hosted vector database" matches ADR-001 very well. An agent that trusts the top result will bring back the design you dropped.
 
-## Architecture: One Store, Three Doors
-
-LocalBrain never commits database files into your vault. Instead, every machine builds a disposable **SQLite WAL** index under `~/.cache/localbrain/<vault-hash>/index.db`:
-
-1. **FTS5 BM25 (`porter unicode61`):** Weighted across filename (`8.0`), title (`6.0`), description (`5.0`), tags (`4.0`), and body (`1.0`).
-2. **Local Dense Vectors:** Ships with a zero-dependency deterministic `hashed-256` embedder (word unigrams, bigrams, prefixes, and char 3-grams) so `localbrain` runs out of the box on Python 3.12+ stdlib. Want neural embeddings? Install `localbrain[embeddings]` and run a local quantized ONNX `bge-small-en-v1.5` daemon over a `0600` Unix domain socket (`localbrain embed-serve`).
-3. **Reciprocal Rank Fusion (`k=40`) + Pointer-First Output:** Search returns compact `{ path, line, title, score, arms, superseded_by }` pointers instead of dumping kilobytes into an LLM's context window. Agents selectively call `get` with `--lines`.
-
-## Measured Local Performance
-
-Run `benchmarks/run_bench.py` on your own hardware (`SQLite WAL + FTS5 + hashed-256`, 24 warm queries per scale, `< 50 ms` p95 gate):
-
-| Corpus Size | Hybrid p50 | Hybrid p95 | BM25-only p50 | Index Build |
-|---|---:|---:|---:|---:|
-| 100 notes | **4.29 ms** | 4.69 ms | 1.89 ms | 91.6 ms |
-| 500 notes | **15.84 ms** | 18.59 ms | 4.27 ms | 509 ms |
-| 1,000 notes | **29.88 ms** | 38.99 ms | 7.22 ms | 1.10 s |
-
-## Solving Stale Decisions with Supersession & `--as-of`
-
-When a decision changes, you don't want to delete history—you want search to know what replaced it:
+So the old note names its replacement:
 
 ```yaml
 ---
 title: ADR-001 Hosted Vector Database for Agent Memory
 status: superseded
-valid_from: 2026-06-01
+valid_from: 2026-08-14
 superseded_by: "[[adr-002-local-sqlite-hybrid]]"
 ---
 ```
 
-When an agent queries `"hosted vector database"`, LocalBrain follows multi-hop `superseded_by` chains (with cycle guards) and promotes `ADR-002` directly above `ADR-001`. Need to audit why a system behaved a certain way last quarter? Pass `--as-of 2026-09-01` to time-travel before `ADR-002`'s `valid_from` date.
+When ADR-001 matches, LocalBrain follows the link, adds ADR-002 to the results and scores it just above the old note. This works even if ADR-002 doesn't match the search.
 
-## Conflict-Free Multi-Machine Git Sync (`merge=lines`)
-
-Standard `git merge` breaks on concurrent append-heavy notes, while `merge=union` has a nasty bug: lines deleted on one machine get silently resurrected when merging.
-
-LocalBrain installs a custom line-level 3-way git merge driver (`localbrain sync merge-lines %O %A %B`):
-- Lines present in base (`%O`) that either side deleted stay deleted.
-- New lines added by either machine are preserved in order.
-- Unresolvable prose conflicts never write `<<<<<<<` markers into canonical notes—the local copy is saved cleanly beside it as `<file>.conflict-<host>-<UTC-stamp>`.
-
-## Security Boundaries Built for Untrusted Prompts
-
-- **Symlink confinement (`confine_path`):** Rejects `..`, dot-directories (`.git`, `.env`), and symlinks resolving outside the vault root.
-- **`inbox/` quarantine:** Agent proposals via MCP `propose` land in `inbox/` with caller provenance and are **never indexed** until a human promotes them.
-- **Defense-in-depth secret guard:** Built-in token regexes plus `gitleaks` run on every proposal and `sync push`—and explicitly reject `gitleaks:allow` comments so an agent cannot silence the scanner.
-
-## 60-Second Quickstart
+The dates allow the opposite question too:
 
 ```bash
-uvx --from git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine localbrain init ~/brain
+localbrain --root ~/brain search "hosted vector database" --as-of 2026-09-01
+```
+
+ADR-002 only became valid in October, so this returns ADR-001 alone.
+
+## merge=union can undo a deletion
+
+Task lists change on more than one machine. Git has a built-in `merge=union` driver that avoids conflicts by keeping lines from both sides. That's fine for a log. It's a problem for a list you also delete from.
+
+Start with three lines: `a`, `old-rule`, `b`. One machine deletes `old-rule`. The other adds `laptop-note` directly below it. Union gives you this:
+
+```text
+a
+old-rule
+laptop-note
+b
+```
+
+The deleted line is back. The `merge=lines` driver also looks at the common ancestor. A line that was there originally and is missing from either side stays deleted:
+
+```text
+a
+laptop-note
+b
+```
+
+LocalBrain uses this driver for `MEMORY.md` and task files. Other notes go through git's normal merge. If that fails, the synced version keeps the filename and yours is saved beside it as a `.conflict-<host>-<time>` file.
+
+## Vector search with one function
+
+The default setup has no model to download. Each piece of text becomes 256 numbers by hashing its words, word pairs and character trigrams into buckets. Python 3.12 added `math.sumprod`, which does the comparison. A loop over every note does the rest.
+
+Those results are combined with SQLite FTS5 keyword ranking using reciprocal rank fusion. The timings below come from 24 warm queries per size on synthetic notes:
+
+| Notes | Hybrid p50 | Hybrid p95 | BM25-only p50 | Index build |
+|---|---:|---:|---:|---:|
+| 100 | 4.30 ms | 6.30 ms | 2.76 ms | 68.9 ms |
+| 500 | 12.55 ms | 18.46 ms | 5.16 ms | 317 ms |
+| 1,000 | 23.03 ms | 33.09 ms | 7.93 ms | 734 ms |
+
+This measures speed, not quality. Hashed vectors won't connect synonyms, and the scan slows down as notes are added. I haven't tested past 1,000. If you need a neural model, you can supply ONNX files for `bge-small-en-v1.5`.
+
+## Agents shouldn't approve their own notes
+
+An agent can call `propose` to suggest a note. The file goes to `inbox/`, which search ignores. To accept it, you move the file and change `status: proposed` to `active`. An agent with full shell access could do that too, so this guards the MCP route, not your whole machine.
+
+Secret rules run first. They also reject the comment `gitleaks:allow`. That comment tells gitleaks to skip a line, which is reasonable when a person writes it. An agent that can write notes can write it too.
+
+Reads are limited to the vault. Paths are resolved before they're checked, so a symlink to a file elsewhere on disk is refused.
+
+None of this solves prompt injection. A retrieved note is still untrusted text, and the server says so in its responses.
+
+## Try it
+
+You need Python 3.12+ on macOS or Linux:
+
+```bash
+uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain
 localbrain --root ~/brain search "hosted vector database"
 localbrain --root ~/brain connect --harness all
 ```
 
-Or add LocalBrain directly to `~/.claude.json` / `.cursor/mcp.json`:
+With Nix, use `nix profile install github:eeschimosu/localbrain && localbrain init ~/brain`.
 
-```json
-{
-  "mcpServers": {
-    "localbrain": {
-      "type": "stdio",
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": {
-        "LOCALBRAIN_ROOT": "/path/to/your/brain"
-      }
-    }
-  }
-}
-```
+The last command previews the config for Claude Code, Cursor, Codex, Gemini CLI, Antigravity, Windsurf and T3 Code. Use a single name instead of `all` to pick one, and add `--apply` to write it.
 
-Try the interactive playground and live read-only Streamable HTTP `/mcp` demo at **[localbrain.iglustar.io](https://localbrain.iglustar.io)**, or browse the MIT source at **[github.com/eeschimosu/localbrain](https://github.com/eeschimosu/localbrain)**.
-```
+There's a [browser demo](https://localbrain.iglustar.io) with a [short privacy policy](https://localbrain.iglustar.io/privacy), and the [code is on GitHub](https://github.com/eeschimosu/localbrain) under the MIT licence.
+
+Which part would you have built differently?
+````
+
+---
+
+## 7. Backlink tracker
+
+Fill in the live URL and date after each approved submission.
+
+| Site | Links to | Status | Live URL | Date |
+|---|---|---|---|---|
+| Official MCP Registry | Site, repo | Waiting for PyPI | | |
+| Glama | Repo | Draft ready | | |
+| awesome-mcp-servers | Repo | Waiting for Glama | | |
+| mcp.so | Site, repo, privacy | Draft ready | | |
+| PulseMCP | Site, repo, privacy | Draft ready | | |
+| Smithery | None | Submissions appear closed | | |
+| Hacker News | Site | Maintainer to write the comment | | |
+| Product Hunt | Site, repo | Images needed | | |
+| AlternativeTo | Site, repo, privacy | Draft ready | | |
+| SaaSHub | Site, repo, privacy | Draft ready | | |
+| Reddit (4 subreddits) | Site, repo | Rules check needed | | |
+| Dev.to | Site, repo, privacy | Personal edit needed | | |

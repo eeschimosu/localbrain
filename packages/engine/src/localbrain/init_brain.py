@@ -190,23 +190,26 @@ Builds on [[storage-engine]] and replaces [[adr-001-cloud-vector-db]].
 """,
     "wiki/guides/harness-setup.md": """\
 ---
-title: Connecting Claude Code, Codex, Gemini, and T3 Code
+title: Connecting Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf, and T3 Code
 type: guide
 status: active
 updated: 2026-12-01
 valid_from: 2026-12-01
-tags: [mcp, claude, codex, gemini, t3, onboarding]
+tags: [mcp, claude, cursor, codex, antigravity, gemini, windsurf, t3, onboarding]
 provenance: docs
 description: One-command MCP wiring so every AI coding harness shares the exact same memory vault.
 ---
 
-# Connecting Claude Code, Codex, Gemini, and T3 Code
+# Connecting Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf, and T3 Code
 
-Run `localbrain connect --all` to generate or install stdio MCP entries for:
+Run `localbrain connect --harness all --apply` to generate or install stdio or Streamable HTTP MCP entries for:
 - **Claude Code** (`~/.claude.json`)
+- **Cursor** (`~/.cursor/mcp.json`)
 - **OpenAI Codex** (`~/.codex/config.toml`)
-- **Gemini / Antigravity** (`~/.gemini/settings.json`)
-- **T3 Code** (`~/.t3/mcp.json`)
+- **Antigravity** (`~/.gemini/config/mcp_config.json`)
+- **Gemini CLI** (`~/.gemini/settings.json`)
+- **Windsurf** (`~/.codeium/windsurf/mcp_config.json`)
+- **T3 Code** (`~/.t3/userdata/settings.json`)
 
 Every harness calls the exact same `search`, `get`, `links`, `propose`, and `task_lease` tools.
 See [[mcp-security-boundaries]] for readonly and thin-scope flags.

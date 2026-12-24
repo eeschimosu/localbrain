@@ -1525,6 +1525,204 @@ html:not(.js) .theme-toggle {
   border-color: var(--ink);
 }
 
+.term__copy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sheet__path {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.gen {
+  margin-bottom: clamp(2.5rem, 5vw, 4rem);
+}
+
+.gen .seg {
+  flex-wrap: wrap;
+}
+
+.gen__grid {
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+}
+
+.gen__form {
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+  padding: 1.1rem;
+  border-right: 1px solid var(--line);
+}
+
+.gen__form > *,
+.gen__out {
+  min-width: 0;
+}
+
+.gen__field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.gen__field-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.gen__input {
+  width: 100%;
+  height: 44px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 16px;
+}
+
+.gen__input[aria-invalid="true"] {
+  border-color: var(--del);
+}
+
+.gen__hint {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.gen__error {
+  font-size: 0.85rem;
+  color: var(--del);
+}
+
+.gen__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.gen__check input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.gen__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.1rem;
+  background: var(--sunken);
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.gen__out > .gen__label:first-child {
+  border-top: 0;
+}
+
+.gen__label code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--ink);
+}
+
+.gen .term__out {
+  min-height: 0;
+}
+
+.gen__cmd {
+  padding-block: 0.75rem;
+}
+
+.gen__subnote {
+  margin: 0;
+  padding: 0 1.1rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+
+.gen__subnote code {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+}
+
+.gen #harness-output {
+  min-height: 15rem;
+}
+
+.md-list--row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+.wb-mcp {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wb-mcp[hidden] {
+  display: none;
+}
+
+.wb-live,
+.wb-cites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem 0.65rem;
+}
+
+.wb-cites:empty {
+  display: none;
+}
+
+.wb-live__status {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.wb-live__foot {
+  margin: 0;
+  padding: 0.45rem 0.9rem 0.65rem;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.wb-cite {
+  max-width: 100%;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--add);
+  border-radius: var(--r-sm);
+  background: var(--add-tint);
+  color: var(--add);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wb-cite:hover {
+  filter: brightness(0.95);
+}
+
 @media (min-width: 1400px) {
   .h2::before {
     position: absolute;
@@ -1582,8 +1780,19 @@ html:not(.js) .theme-toggle {
   .hero-grid,
   .split,
   .core,
-  .merge {
+  .merge,
+  .gen__grid,
+  .md-list--row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gen__form {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .wb-cite {
+    min-height: 40px;
   }
 
   .merge__join {

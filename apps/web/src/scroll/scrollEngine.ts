@@ -46,8 +46,10 @@ export function drive(
 
   return onFrame(() => {
     const { p, rect, vh } = pinProgress(section);
-    if (rect.bottom < -vh * 0.25 || rect.top > vh * 1.25) return;
     if (Math.abs(p - last) < 0.00005) return;
+    const offscreen = rect.bottom < -vh * 0.25 || rect.top > vh * 1.25;
+    // If the user jumped completely past the section, still settle once to 0 or 1.
+    if (offscreen && p > 0 && p < 1) return;
     last = p;
     render(p, rect, vh);
   });

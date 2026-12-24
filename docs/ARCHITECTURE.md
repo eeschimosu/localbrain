@@ -38,6 +38,6 @@ flowchart LR
 
 | Corpus Size | Index Build | Hybrid p50 (`hashed-256`) | Hybrid p95 (`hashed-256`) | BM25-only p50 | Budget (< 50 ms p95) |
 |---|---:|---:|---:|---:|---|
-| 100 notes | 104 ms | 7.60 ms | 9.84 ms | 5.33 ms | PASS |
-| 500 notes | 557 ms | 21.50 ms | 25.27 ms | 9.00 ms | PASS |
-| 1,000 notes | 1,203 ms | 33.86 ms | 41.37 ms | 10.68 ms | PASS |
+| 100 notes | 68.9 ms | 4.30 ms | 6.30 ms | 2.76 ms | PASS |
+| 500 notes | 317 ms | 12.55 ms | 18.46 ms | 5.16 ms | PASS |
+| 1,000 notes | 734 ms | 23.03 ms | 33.09 ms | 7.93 ms | PASS |

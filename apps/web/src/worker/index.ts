@@ -1,4 +1,5 @@
 import { runDemoSearch } from "../data/demoCorpus.ts";
+import { citationLine } from "../data/vaultNotes.ts";
 import {
   buildDemoGraph,
   buildMcpManifest,
@@ -131,7 +132,7 @@ function buildSitemapXml(baseUrl: string): string {
 function buildLlmsTxt(baseUrl: string): string {
   return `# LocalBrain
 
-> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Cursor, Codex, Gemini, and T3 Code in 23 ms p50 across 1,000 notes (4.3 ms across 100 notes) with mandatory gitleaks secret scanning and zero cloud lock-in.
+> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf, and T3 Code in 23 ms p50 across 1,000 notes (4.3 ms across 100 notes) with mandatory gitleaks secret scanning and zero cloud lock-in.
 
 ## Quick Start (Local CLI)
 
@@ -352,6 +353,7 @@ export async function handleWorkerRequest(
           note: DATA_BOUNDARY_NOTE,
           hits: res.hits.map((h) => ({
             path: h.doc.path,
+            line: citationLine(h.doc.path, q),
             title: h.doc.title,
             scope: h.doc.scope,
             updated: h.doc.updated,

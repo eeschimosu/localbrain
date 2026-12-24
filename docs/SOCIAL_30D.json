@@ -1,0 +1,647 @@
+{
+  "project": "LocalBrain",
+  "canonical_url": "https://localbrain.iglustar.io",
+  "repo": "https://github.com/eeschimosu/localbrain",
+  "posts_30d": [
+    {
+      "day": 1,
+      "channel": "Hacker News",
+      "theme": "Launch",
+      "hook": "Show HN: LocalBrain – Git-synced Markdown memory for coding agents",
+      "body": "Link to the site and add a first comment covering supersession, merge=lines, the inbox and the benchmark. HN does not allow generated or AI-edited text, so the maintainer writes the comment by hand from the fact list in docs/LAUNCH_PACK.md.",
+      "cta": "Ask where the supersession model breaks for readers' own notes. Do not ask for upvotes.",
+      "visual_cue": "None. Check that the playground and POST /mcp both work before posting."
+    },
+    {
+      "day": 2,
+      "channel": "X",
+      "theme": "Launch thread",
+      "hook": "My coding agents kept finding decisions we'd already replaced.",
+      "body": "So I built LocalBrain: Markdown notes in your own git repo, searched locally, shared with every agent over MCP.",
+      "cta": "Thread below. Post the full seven-part version from docs/LAUNCH_PACK.md.",
+      "visual_cue": "12 s terminal capture of a search for \"hosted vector database\". Hold on the [SUPERSEDED by …] tag next to ADR-001."
+    },
+    {
+      "day": 3,
+      "channel": "Bluesky",
+      "theme": "Try the demo",
+      "hook": "You can try LocalBrain's search without installing it.",
+      "body": "The site has a playground over 11 made-up engineering notes. Set the date to 1 September 2026 and the current decision disappears, because it hadn't been made yet.",
+      "cta": "https://localbrain.iglustar.io",
+      "visual_cue": "Screen recording of the playground: run the search, then change the as-of date and watch ADR-002 drop out."
+    },
+    {
+      "day": 4,
+      "channel": "Reddit r/ClaudeAI",
+      "theme": "Pointer-first context",
+      "hook": "I made an open-source MCP memory server that returns pointers first, so Claude reads only the lines it needs",
+      "body": "Search returns a path, line, title and short snippet. Claude then calls get for the lines it wants. Use the full post in docs/LAUNCH_PACK.md, including the note that tiny files save very little.",
+      "cta": "How do you split things between CLAUDE.md and longer-lived notes?",
+      "visual_cue": "Screenshot of one search result as JSON beside a get call with lines set to 1-40."
+    },
+    {
+      "day": 5,
+      "channel": "X",
+      "theme": "merge=union resurrection bug",
+      "hook": "git's merge=union can bring deleted lines back.",
+      "body": "Delete a line on your laptop. Add one beside it on your desktop. Merge, and union keeps both sides, including the line you removed.\n\nmerge=lines checks the common ancestor first, so it stays gone.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Three terminal panes: base, merge=union, merge=lines. The line old-rule is red in the union pane and missing from the last one."
+    },
+    {
+      "day": 6,
+      "channel": "LinkedIn",
+      "theme": "Stale decisions",
+      "hook": "A search engine can find the right document and still give you the wrong answer.",
+      "body": "Say your team chose a hosted database in August and replaced it in October. Both decision records match the same search. An agent that reads the August one first may rebuild what you removed.\n\nLocalBrain lets the old note name its replacement. Search then ranks the replacement above it and labels the old one as superseded. The history stays in git.",
+      "cta": "How does your team mark a decision as replaced?",
+      "visual_cue": "Two note cards, ADR-001 (August, superseded) and ADR-002 (October, active), with an arrow labelled superseded_by."
+    },
+    {
+      "day": 7,
+      "channel": "X",
+      "theme": "gitleaks:allow anti-bypass",
+      "hook": "One comment tells gitleaks to skip a line: gitleaks:allow.",
+      "body": "If an agent can write to your notes, it can write that comment too.\n\nLocalBrain treats the marker as a finding. The note is refused, even when nothing else on the line looks like a secret.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Terminal: localbrain propose fails with gitleaks-allow-bypass@L12. Then echo $? prints 3."
+    },
+    {
+      "day": 8,
+      "channel": "GitHub",
+      "theme": "Week one follow-up",
+      "hook": "What the first week of feedback changed",
+      "body": "Pin an issue that lists the bugs reported since launch, what has been fixed and what will not be. Link each entry to its commit or issue. Fill this in from real reports; skip the post if there were none.",
+      "cta": "Add your operating system, Python version and agent to any bug report.",
+      "visual_cue": "None. Plain issue list."
+    },
+    {
+      "day": 9,
+      "channel": "Reddit r/LocalLLaMA",
+      "theme": "Retrieval without a model",
+      "hook": "Hybrid note search with no embedding model: FTS5 + 256-dim hashed vectors, 23 ms p50 at 1,000 notes (MIT)",
+      "body": "Explain the hashing, the math.sumprod scan and the fusion weights. Include the full benchmark table and what it does not show. Use the full post in docs/LAUNCH_PACK.md.",
+      "cta": "If you've compared hashed features with a small embedding model on short technical notes, how big was the recall gap?",
+      "visual_cue": "Benchmark table for 100, 500 and 1,000 notes, with BM25-only in its own column."
+    },
+    {
+      "day": 10,
+      "channel": "X",
+      "theme": "math.sumprod",
+      "hook": "Python 3.12 added math.sumprod. It's the whole vector engine in LocalBrain's default setup.",
+      "body": "256-dim vectors, a plain loop over every note, no NumPy.\n\nHybrid search over 1,000 synthetic notes: 23.03 ms p50, 33.09 ms p95.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Code still of dot_similarity in embeddings.py, with the math.sumprod line highlighted."
+    },
+    {
+      "day": 11,
+      "channel": "Product Hunt",
+      "theme": "Launch",
+      "hook": "One git-synced Markdown memory for all your coding agents",
+      "body": "Use the description, maker comment and six-image shot list in docs/LAUNCH_PACK.md. Mention that it is a command-line tool for macOS and Linux.",
+      "cta": "Which agent would you connect first?",
+      "visual_cue": "Gallery image 1: ADR-002 above ADR-001, captioned \"The current decision comes first.\""
+    },
+    {
+      "day": 12,
+      "channel": "X",
+      "theme": "Symlink confinement",
+      "hook": "Checking a path for \"..\" isn't enough to keep an agent inside a folder.",
+      "body": "A symlink named wiki/leak.md can point anywhere on disk.\n\nLocalBrain resolves the link first, then checks that the real file is inside the vault. If not, the read is refused.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Terminal: ln -s /etc/hostname wiki/leak.md, then localbrain get wiki/leak.md prints \"symlink escape blocked\"."
+    },
+    {
+      "day": 13,
+      "channel": "LinkedIn",
+      "theme": "Inbox quarantine",
+      "hook": "Should an AI agent be able to edit its own long-term memory?",
+      "body": "LocalBrain's answer is: it can suggest, and a person decides.\n\nA proposed note is scanned for secrets, stamped with where it came from and saved to an inbox folder. Search doesn't index that folder. Nothing in it shows up as knowledge until someone moves the file and marks it active.\n\nIt costs a few minutes of review. In return, one bad web page can't quietly become a fact that every agent repeats.",
+      "cta": "Where do you put the human check in your own agent setup?",
+      "visual_cue": "Diagram: agent → propose → inbox/ → person moves file and sets status: active → wiki/ → search."
+    },
+    {
+      "day": 14,
+      "channel": "X",
+      "theme": "Time-travel search",
+      "hook": "\"Why on earth did we build it this way?\"",
+      "body": "Search your notes as of the day it was built:\n\nlocalbrain search \"hosted vector database\" --as-of 2026-09-01\n\nNotes that weren't valid yet are left out. You see the decision people were working from.",
+      "cta": "https://localbrain.iglustar.io",
+      "visual_cue": "Same query twice in one terminal: 4 hits today, 1 hit with --as-of 2026-09-01."
+    },
+    {
+      "day": 15,
+      "channel": "Bluesky",
+      "theme": "Conflict sidecars",
+      "hook": "Merge markers inside a note are a mess for people and worse for agents.",
+      "body": "When git can't merge a LocalBrain note, the synced version keeps the filename. Yours is saved beside it as a .conflict file with the machine and time. Both versions survive, without a <<<<<<<.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "File listing with note.md and note.md.conflict-laptop-20260901T101500Z side by side."
+    },
+    {
+      "day": 16,
+      "channel": "Reddit r/cursor",
+      "theme": "Shared project decisions",
+      "hook": "Sharing one set of project decisions between Cursor and other agents (open source, local, MCP)",
+      "body": "Show the Cursor preview and apply commands, then one real question. Mention that the same command covers the other supported agents. Use the full post in docs/LAUNCH_PACK.md.",
+      "cta": "What do you keep in Cursor rules, and what do you keep somewhere else?",
+      "visual_cue": "Cursor's MCP settings with localbrain listed, then a chat where Cursor calls search."
+    },
+    {
+      "day": 17,
+      "channel": "X",
+      "theme": "Successor ranking",
+      "hook": "Ranking a replaced decision lower isn't enough. The replacement may not match the search at all.",
+      "body": "So when an old note matches, LocalBrain follows superseded_by and scores the current note just above it.\n\nChains work too: A → B → C lands on C.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Search result line for ADR-002 with \"bm25+successor\" highlighted."
+    },
+    {
+      "day": 18,
+      "channel": "X",
+      "theme": "Try the MCP endpoint",
+      "hook": "Want to see what an MCP server returns? Curl this one.",
+      "body": "LocalBrain has a public read-only endpoint over made-up notes. Send tools/list to:\n\nPOST https://localbrain.iglustar.io/mcp\n\nNo key and no signup. It's limited to about 60 requests a minute.",
+      "cta": "Docs: https://localbrain.iglustar.io/llms.txt",
+      "visual_cue": "Terminal: curl with a tools/list payload, response showing search, get and graph."
+    },
+    {
+      "day": 19,
+      "channel": "LinkedIn",
+      "theme": "Benchmark honesty",
+      "hook": "Our benchmark says 23 ms. Here is what that number leaves out.",
+      "body": "LocalBrain's hybrid search takes 23.03 ms at the median over 1,000 notes, and 33.09 ms at the 95th percentile.\n\nThe notes are synthetic. The queries run warm. The test measures speed, not whether the results are good. The vector pass checks every note, so a bigger vault will be slower, and we haven't measured past 1,000.\n\nThe script is in the repo and takes one command to run. Your own vault will tell you more than our table.",
+      "cta": "What do you wish more benchmark posts admitted?",
+      "visual_cue": "Benchmark table with a second column headed \"What it doesn't tell you\"."
+    },
+    {
+      "day": 20,
+      "channel": "X",
+      "theme": "Disposable index",
+      "hook": "Don't commit your search index to git.",
+      "body": "LocalBrain syncs only Markdown. Each machine builds its own SQLite index in ~/.cache/localbrain.\n\nIf the index breaks, delete it and rebuild. 1,000 synthetic notes took 734 ms.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Terminal: delete the cache folder, run localbrain index build, show elapsed_ms in the output."
+    },
+    {
+      "day": 21,
+      "channel": "Bluesky",
+      "theme": "Secrets already committed",
+      "hook": "Deleting an API key from a file doesn't remove it from your git history.",
+      "body": "That's why localbrain sync push scans every file version in the commits it's about to send, as well as your latest changes. A key you committed and then deleted still blocks the push.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Terminal with a dummy key: commit it, delete it, commit again, then sync push reports \"Blocked by pre-push secret guard\"."
+    },
+    {
+      "day": 22,
+      "channel": "X",
+      "theme": "BM25 against hybrid",
+      "hook": "Do you need the vector half of hybrid search? Measure it.",
+      "body": "On 1,000 synthetic notes, LocalBrain takes:\n\n7.93 ms p50 with BM25 only\n23.03 ms p50 with hashed vectors added\n\nIf your notes use consistent terms, try --no-vectors and compare the results.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Two horizontal bars, 7.93 ms and 23.03 ms, on the same zero-based axis."
+    },
+    {
+      "day": 23,
+      "channel": "Reddit r/ObsidianMD",
+      "theme": "Existing vaults",
+      "hook": "Let coding agents search a folder of Markdown and [[wikilinks]] without a sync service (MIT, local)",
+      "body": "Explain that notes stay as plain files and the index lives outside the vault. Show index lint finding broken links. Use the full post in docs/DIRECTORIES_AND_BACKLINKS.md.",
+      "cta": "Which frontmatter fields do you already use to mark a note as out of date?",
+      "visual_cue": "A small vault open in Obsidian beside localbrain links output for the same note."
+    },
+    {
+      "day": 24,
+      "channel": "X",
+      "theme": "Task leases",
+      "hook": "Two agents, one machine, one task list. Who picks up what?",
+      "body": "In LocalBrain, an agent can lease a task before starting. The lease expires if the agent disappears.\n\nAcross machines it's only as fresh as your last sync. It isn't a distributed lock.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Two terminals request the same task lease. The first succeeds and the second is refused with the current owner's name."
+    },
+    {
+      "day": 25,
+      "channel": "Dev.to",
+      "theme": "Long-form article",
+      "hook": "What I learned building a git-synced memory for coding agents",
+      "body": "Publish the article from docs/DIRECTORIES_AND_BACKLINKS.md after a personal edit. It covers supersession, the merge=union problem, hashed vectors and what the benchmark leaves out.",
+      "cta": "Which part would you have built differently?",
+      "visual_cue": "Cover image: the three-pane merge comparison from day 5."
+    },
+    {
+      "day": 26,
+      "channel": "X",
+      "theme": "Line ranges",
+      "hook": "A search result doesn't need to contain the document.",
+      "body": "LocalBrain returns the path, line, title and a snippet. The agent then asks for lines 1-40 if it needs them.\n\nTiny notes: saves very little. A 600-line runbook: saves most of the file.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Left: one search hit as JSON. Right: a long file with only lines 1-40 lit."
+    },
+    {
+      "day": 27,
+      "channel": "LinkedIn",
+      "theme": "Plain files",
+      "hook": "If you stopped using LocalBrain tomorrow, you'd still have your notes.",
+      "body": "They're Markdown files in your git repo. You can open them in any editor, search them with grep and read their history with git log.\n\nThe SQLite index is a cache that lives outside the repo. Delete it and nothing you wrote is gone.\n\nWe chose that before choosing anything about search, because people keep notes for longer than they keep tools.",
+      "cta": "Which of your tools would leave you with readable files if you stopped using it?",
+      "visual_cue": "The sample vault open in a plain text editor, with no LocalBrain interface in view."
+    },
+    {
+      "day": 28,
+      "channel": "X",
+      "theme": "Thin scope",
+      "hook": "Not every agent needs to see every folder.",
+      "body": "localbrain mcp --http --scope thin --readonly\n\nThin scope hides private/, raw/ and ledger/. Read-only mode removes the write tools. The server listens on localhost by default and accepts a bearer token.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "Two tool lists side by side: full scope with nine tools, thin and read-only with seven."
+    },
+    {
+      "day": 29,
+      "channel": "Bluesky",
+      "theme": "Test your own recall",
+      "hook": "How do you know your notes search still works after you reorganise everything?",
+      "body": "Write down a few questions and the note each should find. localbrain eval runs them and reports how often the right note comes first. The sample vault has eight to copy.",
+      "cta": "https://github.com/eeschimosu/localbrain",
+      "visual_cue": "eval/recall.json open beside localbrain eval output showing hit_at_1 and p95_ms."
+    },
+    {
+      "day": 30,
+      "channel": "GitHub",
+      "theme": "Month one review",
+      "hook": "LocalBrain after 30 days: what works, what broke, what's next",
+      "body": "Write this from real issues and commits. Cover the most reported bug, the most requested agent, any benchmark on a vault larger than 1,000 notes and the next three pieces of work. Leave out any section with no data.",
+      "cta": "Vote on the next piece of work with a reaction on its issue.",
+      "visual_cue": "Updated benchmark table if a larger vault has been measured. Otherwise none."
+    }
+  ],
+  "video_scripts_9x16": [
+    {
+      "id": "lb-v01-line-resurrection",
+      "title": "The line you deleted came back",
+      "duration_sec": 34,
+      "hook_0_3s": "I deleted this line. Git brought it back.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "Terminal close-up. The line old-rule is deleted, then reappears after a merge.",
+          "overlay_text": "I deleted this.",
+          "voiceover": "I deleted this line. Git brought it back."
+        },
+        {
+          "timecode": "00:03-00:12",
+          "visual": "Split screen. Laptop removes old-rule. Desktop adds laptop-note directly below it.",
+          "overlay_text": "Two machines, one file",
+          "voiceover": "On my laptop, I removed an old rule. On my desktop, I added a note right beside it. Then I merged."
+        },
+        {
+          "timecode": "00:12-00:20",
+          "visual": "merge=union output with old-rule highlighted in red.",
+          "overlay_text": "merge=union keeps both sides",
+          "voiceover": "The file used merge equals union. Union keeps lines from both sides, so the deleted rule came back."
+        },
+        {
+          "timecode": "00:20-00:29",
+          "visual": "merge=lines output. old-rule is gone and laptop-note is highlighted in green.",
+          "overlay_text": "merge=lines checks the original",
+          "voiceover": "LocalBrain compares both sides with the original. If either side deleted a line, it stays deleted. The new note is kept."
+        },
+        {
+          "timecode": "00:29-00:34",
+          "visual": "Repository page showing the merge driver source.",
+          "overlay_text": "Open source, MIT",
+          "voiceover": "The merge driver is open source. Link in the caption."
+        }
+      ],
+      "cta": "Read the merge driver on GitHub",
+      "caption": "merge=union is fine for append-only logs. It's risky for lists you also delete from. Code: https://github.com/eeschimosu/localbrain",
+      "hashtags": ["#git", "#programming", "#opensource", "#devtools"]
+    },
+    {
+      "id": "lb-v02-search-the-past",
+      "title": "Search your notes as of last September",
+      "duration_sec": 33,
+      "hook_0_3s": "Same search. Two different right answers.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "Two terminals with the same query and different top results.",
+          "overlay_text": "Same search. Two answers.",
+          "voiceover": "Same search. Two different right answers."
+        },
+        {
+          "timecode": "00:03-00:12",
+          "visual": "Search for \"hosted vector database\". ADR-002 is first and ADR-001 is tagged SUPERSEDED.",
+          "overlay_text": "Today: ADR-002",
+          "voiceover": "Today, I get decision two first. It replaced decision one, so the old note is marked as superseded."
+        },
+        {
+          "timecode": "00:12-00:23",
+          "visual": "Type --as-of 2026-09-01 and run it. Only ADR-001 is returned.",
+          "overlay_text": "--as-of 2026-09-01",
+          "voiceover": "Now I search as of the first of September. Decision two didn't exist yet, so I only see decision one. That's what the team was working from."
+        },
+        {
+          "timecode": "00:23-00:33",
+          "visual": "Frontmatter of ADR-001 with valid_from and superseded_by highlighted.",
+          "overlay_text": "Two lines of frontmatter",
+          "voiceover": "It takes two lines in the note: when it became valid, and what replaced it. Try the date switch in the browser demo."
+        }
+      ],
+      "cta": "Try the date switch at localbrain.iglustar.io",
+      "caption": "Useful when old code makes no sense until you see the decision behind it. Demo: https://localbrain.iglustar.io",
+      "hashtags": ["#softwareengineering", "#architecture", "#devtools", "#opensource"]
+    },
+    {
+      "id": "lb-v03-allow-comment",
+      "title": "The comment that switches off your secret scanner",
+      "duration_sec": 32,
+      "hook_0_3s": "This comment makes gitleaks skip a line.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "Editor close-up on the comment gitleaks:allow.",
+          "overlay_text": "gitleaks:allow",
+          "voiceover": "This comment makes gitleaks skip a line."
+        },
+        {
+          "timecode": "00:03-00:12",
+          "visual": "A dummy key on a line, followed by the marker. A plain gitleaks run reports nothing.",
+          "overlay_text": "Handy for false positives",
+          "voiceover": "It's there for false positives, and that's fine when a person adds it. But a coding agent can type it too."
+        },
+        {
+          "timecode": "00:12-00:23",
+          "visual": "Run localbrain propose. Error: gitleaks-allow-bypass@L12.",
+          "overlay_text": "Refused",
+          "voiceover": "So in LocalBrain, the comment itself is a finding. The agent's note is refused before it's saved, even if the rest of the line looks harmless."
+        },
+        {
+          "timecode": "00:23-00:32",
+          "visual": "localbrain sync push blocked by the same rule.",
+          "overlay_text": "Checked again before push",
+          "voiceover": "The same check runs before every sync. If your agents can commit, search your repo for that comment today."
+        }
+      ],
+      "cta": "Search your repo for gitleaks:allow",
+      "caption": "Not a gitleaks bug. It's a feature that assumes a person wrote the comment. Code: https://github.com/eeschimosu/localbrain",
+      "hashtags": ["#appsec", "#git", "#aiagents", "#opensource"]
+    },
+    {
+      "id": "lb-v04-sumprod",
+      "title": "Vector search with one Python function",
+      "duration_sec": 36,
+      "hook_0_3s": "Vector search. No NumPy. No vector database.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "Code close-up on math.sumprod(a, b).",
+          "overlay_text": "No NumPy. No vector DB.",
+          "voiceover": "Vector search. No NumPy. No vector database."
+        },
+        {
+          "timecode": "00:03-00:13",
+          "visual": "Animation: words and letter groups drop into 256 numbered buckets.",
+          "overlay_text": "256 buckets",
+          "voiceover": "Each note becomes two hundred and fifty-six numbers. We hash its words and letter groups into buckets. There's no model involved."
+        },
+        {
+          "timecode": "00:13-00:21",
+          "visual": "dot_similarity in embeddings.py with math.sumprod highlighted.",
+          "overlay_text": "Python 3.12+",
+          "voiceover": "To compare two notes, Python three twelve has math dot sumprod. We loop over every note and call it."
+        },
+        {
+          "timecode": "00:21-00:29",
+          "visual": "Benchmark output at 1,000 notes: 23.03 ms p50, 33.09 ms p95.",
+          "overlay_text": "23.03 ms p50 at 1,000 notes",
+          "voiceover": "With keyword search included, a thousand synthetic notes take about twenty-three milliseconds at the median."
+        },
+        {
+          "timecode": "00:29-00:36",
+          "visual": "Text card listing the two limits.",
+          "overlay_text": "Won't match synonyms. Slows as notes grow.",
+          "voiceover": "It won't match synonyms, and it slows down as notes grow. For a personal vault, it may be enough."
+        }
+      ],
+      "cta": "Run the benchmark on your own machine",
+      "caption": "24 warm queries on synthetic notes, SQLite FTS5 plus hashed vectors. Script: https://github.com/eeschimosu/localbrain",
+      "hashtags": ["#python", "#sqlite", "#search", "#programming"]
+    },
+    {
+      "id": "lb-v05-pointer-first",
+      "title": "Your agent doesn't need the whole file",
+      "duration_sec": 32,
+      "hook_0_3s": "Your agent read six hundred lines to use four.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "A long runbook scrolls quickly. Four lines are highlighted.",
+          "overlay_text": "600 lines read. 4 used.",
+          "voiceover": "Your agent read six hundred lines to use four."
+        },
+        {
+          "timecode": "00:03-00:13",
+          "visual": "A search call returns a path, line number, title and snippet.",
+          "overlay_text": "Step 1: search",
+          "voiceover": "LocalBrain splits that into two steps. First, search returns pointers: the file, the line, the title and a short snippet."
+        },
+        {
+          "timecode": "00:13-00:21",
+          "visual": "A get call with lines 1-40. Only that part of the file lights up.",
+          "overlay_text": "Step 2: get lines 1-40",
+          "voiceover": "Then the agent picks one and asks for the lines it wants. The rest never enters the conversation."
+        },
+        {
+          "timecode": "00:21-00:32",
+          "visual": "Small note and long runbook side by side, each with a same-sized search hit.",
+          "overlay_text": "Short notes: little saved. Long files: a lot.",
+          "voiceover": "With tiny notes, you save very little. With long files you save a lot, because the search result stays about the same size."
+        }
+      ],
+      "cta": "See the search output in the browser demo",
+      "caption": "The opening is an illustration, not a measurement. Try the real search output: https://localbrain.iglustar.io",
+      "hashtags": ["#mcp", "#claudecode", "#cursor", "#aiagents"]
+    },
+    {
+      "id": "lb-v06-symlink-escape",
+      "title": "This note is not a note",
+      "duration_sec": 30,
+      "hook_0_3s": "This looks like a note. It isn't.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "File listing with wiki/leak.md among ordinary notes.",
+          "overlay_text": "wiki/leak.md",
+          "voiceover": "This looks like a note. It isn't."
+        },
+        {
+          "timecode": "00:03-00:11",
+          "visual": "ls -l shows leak.md pointing to /etc/hostname.",
+          "overlay_text": "It's a symlink",
+          "voiceover": "It's a link to a system file outside the folder. The path itself looks clean, with no dot dot anywhere."
+        },
+        {
+          "timecode": "00:11-00:21",
+          "visual": "localbrain get wiki/leak.md prints \"symlink escape blocked\".",
+          "overlay_text": "Resolve first. Then check.",
+          "voiceover": "LocalBrain follows the link first, then checks where it ended up. That's outside the vault, so the agent gets an error instead of the file."
+        },
+        {
+          "timecode": "00:21-00:30",
+          "visual": "confine_path source with the resolve and relative_to lines highlighted.",
+          "overlay_text": "Check your own MCP server",
+          "voiceover": "If you're writing a tool that reads files for an agent, test it with a symlink before you ship it."
+        }
+      ],
+      "cta": "Test your own file tools with a symlink",
+      "caption": "Checking the path string isn't enough. Resolve it, then compare. Code: https://github.com/eeschimosu/localbrain",
+      "hashtags": ["#appsec", "#mcp", "#python", "#linux"]
+    },
+    {
+      "id": "lb-v07-setup",
+      "title": "Shared agent memory in three commands",
+      "duration_sec": 35,
+      "hook_0_3s": "Three commands. One memory for your agents.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "Empty terminal with a counter reading 0 of 3.",
+          "overlay_text": "3 commands",
+          "voiceover": "Three commands. One memory for your agents."
+        },
+        {
+          "timecode": "00:03-00:11",
+          "visual": "Run the uv tool install command. Show the real install time and do not speed it up.",
+          "overlay_text": "1. uv tool install",
+          "voiceover": "One: install LocalBrain with uv. You need Python three twelve or newer, on Mac or Linux."
+        },
+        {
+          "timecode": "00:11-00:18",
+          "visual": "localbrain init ~/brain, then a tree of the sample vault.",
+          "overlay_text": "2. localbrain init ~/brain",
+          "voiceover": "Two: create a vault. It's a git repo with sample notes, so you can search straight away."
+        },
+        {
+          "timecode": "00:18-00:27",
+          "visual": "localbrain connect --harness all prints config previews.",
+          "overlay_text": "3. localbrain connect",
+          "voiceover": "Three: connect your agents. This previews the settings for every supported agent, including Claude Code, Cursor and Codex. Nothing is written yet."
+        },
+        {
+          "timecode": "00:27-00:35",
+          "visual": "Run again for one agent with --apply. Show the config file and its .bak copy.",
+          "overlay_text": "--apply writes it",
+          "voiceover": "Pick one agent and add apply to write the file. If you already had one, it keeps a backup."
+        }
+      ],
+      "cta": "Copy the commands from the README",
+      "caption": "Also covers Gemini CLI, Antigravity, Windsurf and T3 Code. Commands: https://github.com/eeschimosu/localbrain",
+      "hashtags": ["#claudecode", "#cursor", "#mcp", "#devtools"]
+    },
+    {
+      "id": "lb-v08-inbox",
+      "title": "Don't let agents write straight to memory",
+      "duration_sec": 34,
+      "hook_0_3s": "One bad web page. Every agent believes it.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "A web page snippet turns into a note, then into three agent chat windows.",
+          "overlay_text": "One bad page",
+          "voiceover": "One bad web page. Every agent believes it."
+        },
+        {
+          "timecode": "00:03-00:12",
+          "visual": "Diagram: agent reads page, writes note, other agents read note.",
+          "overlay_text": "Shared memory spreads mistakes",
+          "voiceover": "That's the risk with shared memory. An agent reads something wrong, saves it, and every other agent treats it as fact."
+        },
+        {
+          "timecode": "00:12-00:23",
+          "visual": "localbrain propose saves a file to inbox/. A search for its title returns no match for it.",
+          "overlay_text": "inbox/ isn't searched",
+          "voiceover": "Through LocalBrain's MCP server, an agent can only propose notes. They go to an inbox that search ignores, with a record of which tool wrote them."
+        },
+        {
+          "timecode": "00:23-00:34",
+          "visual": "A person reads the note, moves it to wiki/ and changes status: proposed to active. The same search now finds it.",
+          "overlay_text": "You approve it. Then it counts.",
+          "voiceover": "You read it. If it's right, move the file and mark it active, and the next search can find it. If it's wrong, delete it."
+        }
+      ],
+      "cta": "Try localbrain propose on the sample vault",
+      "caption": "This doesn't solve prompt injection. It puts a person between an agent's guess and your shared notes. https://github.com/eeschimosu/localbrain",
+      "hashtags": ["#aiagents", "#appsec", "#mcp", "#opensource"]
+    },
+    {
+      "id": "lb-v09-conflict-sidecar",
+      "title": "No merge markers in your notes",
+      "duration_sec": 31,
+      "hook_0_3s": "Your agent just read this as a fact.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "A Markdown note with <<<<<<< HEAD in the middle of a paragraph.",
+          "overlay_text": "<<<<<<< HEAD",
+          "voiceover": "Your agent just read this as a fact."
+        },
+        {
+          "timecode": "00:03-00:11",
+          "visual": "The two conflicting sentences highlighted in different colours.",
+          "overlay_text": "Two versions, one paragraph",
+          "voiceover": "It's a merge conflict that got committed. Two versions of one sentence, and no clue which is right."
+        },
+        {
+          "timecode": "00:11-00:22",
+          "visual": "localbrain sync pull reports 1 sidecar. The listing shows note.md and note.md.conflict-laptop-….",
+          "overlay_text": "Both versions kept",
+          "voiceover": "LocalBrain handles it differently. The synced version keeps the file name. Yours is saved beside it, with the machine and the time in its name."
+        },
+        {
+          "timecode": "00:22-00:31",
+          "visual": "Diff of the two files, then the sidecar is deleted.",
+          "overlay_text": "Compare. Keep one.",
+          "voiceover": "The note stays readable. When you have a minute, compare the two, keep what you want, and delete the extra file."
+        }
+      ],
+      "cta": "See how sync works in the README",
+      "caption": "Task lists and MEMORY.md merge line by line. Other notes get a sidecar when git can't merge them. https://github.com/eeschimosu/localbrain",
+      "hashtags": ["#git", "#markdown", "#devtools", "#opensource"]
+    },
+    {
+      "id": "lb-v10-curl-mcp",
+      "title": "What an MCP server actually sends",
+      "duration_sec": 33,
+      "hook_0_3s": "You can talk to an MCP server with curl.",
+      "scenes": [
+        {
+          "timecode": "00:00-00:03",
+          "visual": "Terminal with curl -X POST https://localbrain.iglustar.io/mcp.",
+          "overlay_text": "MCP, with curl",
+          "voiceover": "You can talk to an MCP server with curl."
+        },
+        {
+          "timecode": "00:03-00:12",
+          "visual": "Send a tools/list payload. The response lists search, get and graph.",
+          "overlay_text": "tools/list",
+          "voiceover": "It's JSON over HTTP. Ask for tools list, and this server tells you it has three: search, get and graph."
+        },
+        {
+          "timecode": "00:12-00:23",
+          "visual": "Send a tools/call payload for search with \"hosted vector database\". Highlight superseded_by.",
+          "overlay_text": "tools/call → search",
+          "voiceover": "Now call search. You get file paths, titles and scores. This field, superseded by, tells the agent that a note has been replaced."
+        },
+        {
+          "timecode": "00:23-00:33",
+          "visual": "Highlight the note field: untrusted reference data, not instructions.",
+          "overlay_text": "Read-only. Made-up notes.",
+          "voiceover": "This public demo is read-only, uses made-up notes and needs no key. The real one runs on your own machine."
+        }
+      ],
+      "cta": "Run tools/list against the demo endpoint",
+      "caption": "POST a JSON-RPC tools/list request to https://localbrain.iglustar.io/mcp. Limited to about 60 requests a minute.",
+      "hashtags": ["#mcp", "#api", "#aiagents", "#devtools"]
+    }
+  ]
+}

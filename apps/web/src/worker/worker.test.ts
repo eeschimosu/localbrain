@@ -114,9 +114,63 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     };
     expect(searchJson.result.isError).toBe(false);
     const payload = JSON.parse(searchJson.result.content[0]!.text) as {
-      hits: Array<{ path: string }>;
+      hits: Array<{ path: string; line: number | null }>;
     };
     expect(payload.hits[0]?.path).toBe("wiki/decisions/adr-001-cloud-vector-db.md");
+    expect(typeof payload.hits[0]?.line).toBe("number");
+
+    // Current-day hybrid search returns exact line 14 on ADR-002; bm25 returns no vec arm
+    const liveHybrid = await handleWorkerRequest(
+      new Request("https://localbrain.iglustar.io/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 21,
+          method: "tools/call",
+          params: {
+            name: "search",
+            arguments: { query: "hosted vector database", mode: "hybrid" },
+          },
+        }),
+      }),
+      emptyEnv,
+    );
+    const liveHybridJson = (await liveHybrid.json()) as {
+      result: { content: Array<{ text: string }> };
+    };
+    const hybridPayload = JSON.parse(liveHybridJson.result.content[0]!.text) as {
+      hits: Array<{ path: string; line: number | null; arms: string[] }>;
+    };
+    expect(hybridPayload.hits[0]?.path).toBe("wiki/decisions/adr-002-local-sqlite-hybrid.md");
+    expect(hybridPayload.hits[0]?.line).toBe(14);
+
+    const liveBm25 = await handleWorkerRequest(
+      new Request("https://localbrain.iglustar.io/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 22,
+          method: "tools/call",
+          params: {
+            name: "search",
+            arguments: { query: "hosted vector database", mode: "bm25" },
+          },
+        }),
+      }),
+      emptyEnv,
+    );
+    const liveBm25Json = (await liveBm25.json()) as {
+      result: { content: Array<{ text: string }> };
+    };
+    const bm25Payload = JSON.parse(liveBm25Json.result.content[0]!.text) as {
+      hits: Array<{ path: string; arms: string[] }>;
+    };
+    expect(bm25Payload.hits.length).toBeGreaterThan(0);
+    for (const h of bm25Payload.hits) {
+      expect(h.arms).not.toContain("vec");
+    }
 
     // Path traversal blocked on get
     const badGet = await handleWorkerRequest(

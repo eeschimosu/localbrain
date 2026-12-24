@@ -3,6 +3,7 @@ import { SITE_URL } from "../config/site";
 import DiffRows from "../components/DiffRows.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { ENGINE_SNAPSHOT_DATA } from "../data/demoCorpus";
+import { buildHarness, HARNESSES } from "../data/harnessConfig";
 import { MERGE_DEMO, parseHunks, SUPERSESSION, VAULT_NOTES, type DiffRow } from "../data/vaultNotes";
 import Layout from "../layouts/Layout.astro";
 import "../styles/global.css";
@@ -14,6 +15,13 @@ const topHitLine = topHit?.line ?? 14;
 const bm25Count = routeSnap?.bm25_candidates ?? 4;
 const vecCount = routeSnap?.vec_candidates ?? 1;
 const fusedCount = routeSnap?.fused_candidates ?? 4;
+const defaultHarness = buildHarness({
+  harness: "claude",
+  vault: "~/brain",
+  scope: "full",
+  readonly: false,
+  transport: "stdio",
+});
 
 const INSTALL = [
   {
@@ -49,9 +57,9 @@ const [oldStat, newStat] = SUPERSESSION.stat.map((row) => row.split("\t"));
 
 // benchmarks/run_bench.py, SQLite WAL + FTS5 + hashed-256 vectors (math.sumprod)
 const BENCH = [
-  { notes: "100", p50: 4.28, p95: "6.33", bm25: "2.49", build: "66 ms" },
-  { notes: "500", p50: 11.28, p95: "13.62", bm25: "4.60", build: "302 ms" },
-  { notes: "1,000", p50: 22.97, p95: "32.37", bm25: "7.29", build: "741 ms" },
+  { notes: "100", p50: 4.3, p95: "6.30", bm25: "2.76", build: "68.9 ms" },
+  { notes: "500", p50: 12.55, p95: "18.46", bm25: "5.16", build: "317 ms" },
+  { notes: "1,000", p50: 23.03, p95: "33.09", bm25: "7.93", build: "734 ms" },
 ];
 
 const faqItems = [
@@ -61,7 +69,7 @@ const faqItems = [
   },
   {
     q: "Which AI coding agents work with LocalBrain?",
-    a: "Claude Code, OpenAI Codex, Gemini / Antigravity, and T3 Code all connect to the exact same local MCP server via one command: localbrain connect --harness all.",
+    a: "Claude Code, Cursor, OpenAI Codex, Antigravity, Gemini CLI, Windsurf, and T3 Code all connect to the exact same local MCP server via one command: localbrain connect --harness all --apply.",
   },
   {
     q: "How does LocalBrain prevent merge conflicts and secret leaks across machines?",
@@ -86,9 +94,9 @@ const jsonLd = {
       downloadUrl: "https://github.com/eeschimosu/localbrain",
       license: "https://opensource.org/licenses/MIT",
       description:
-        "Plain Markdown in your git repo, recalled by Claude Code, Cursor, Codex, Gemini and T3 Code in 23 ms across 1,000 notes. SQLite FTS5 + ONNX hybrid search, supersession ranking, gitleaks pre-push guard, and MCP server.",
+        "Plain Markdown in your git repo, recalled by Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf and T3 Code in 23 ms across 1,000 notes. SQLite FTS5 + ONNX hybrid search, supersession ranking, gitleaks pre-push guard, and MCP server.",
       featureList: [
-        "22.97 ms p50 SQLite FTS5 + dense vector Reciprocal Rank Fusion across 1,000 notes",
+        "23.03 ms p50 SQLite FTS5 + dense vector Reciprocal Rank Fusion across 1,000 notes",
         "Multi-hop supersession-aware ranking and --as-of time-travel queries",
         "Conflict-free merge=lines multi-machine git sync",
         "Pre-push gitleaks and built-in secret scanning guard",
@@ -120,7 +128,7 @@ const jsonLd = {
 
 <Layout
   title="LocalBrain: Local-First, Git-Synced AI Memory Appliance"
-  description="Plain Markdown in your git repo, recalled by Claude Code, Cursor, Codex, Gemini and T3 Code in 23 ms across 1,000 notes. Nothing leaves your machine."
+  description="Plain Markdown in your git repo, recalled by Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf and T3 Code in 23 ms across 1,000 notes. Nothing leaves your machine."
   canonical={canonicalUrl}
   jsonLd={jsonLd}
 >
@@ -161,8 +169,8 @@ const jsonLd = {
             One local brain<br /> for <span class="wl"><span aria-hidden="true">[[</span>every agent<span aria-hidden="true">]]</span></span>
           </h1>
           <p class="hero-sub">
-            Plain Markdown in your own git repo, recalled by Claude Code, Cursor, Codex, Gemini and T3 Code in 23 ms
-            across 1,000 notes. No account and no hosted database.
+            Plain Markdown in your own git repo, recalled by Claude Code, Cursor, Codex, Antigravity, Gemini CLI,
+            Windsurf and T3 Code in 23 ms across 1,000 notes. No account and no hosted database.
           </p>
 
           <div class="install">
@@ -233,6 +241,7 @@ const jsonLd = {
                 class="wb-input"
                 id="demo-query"
                 value="hosted vector database"
+                maxlength="1000"
                 placeholder="Search the sample vault"
                 aria-label="Search the sample vault"
                 autocomplete="off"
@@ -279,7 +288,15 @@ const jsonLd = {
                 role="group"
                 aria-label="Graph of the sample vault: notes joined by wikilinks, with adr-001 superseded by adr-002"
               ></svg>
-              <pre class="wb-mcp-trace" id="demo-mcp" hidden></pre>
+              <div class="wb-mcp" id="demo-mcp-pane" hidden>
+                <div class="wb-live">
+                  <button type="button" class="btn" id="run-live-mcp">Run live POST /mcp</button>
+                  <span class="wb-live__status" id="live-status" role="status">Recorded trace</span>
+                </div>
+                <div class="wb-cites" id="live-cites" aria-label="Citations"></div>
+                <pre class="wb-mcp-trace" id="demo-mcp"></pre>
+                <p class="wb-live__foot">The public demo runs a small JavaScript search, not the SQLite engine.</p>
+              </div>
             </div>
           </div>
         </div>
@@ -533,49 +550,116 @@ const jsonLd = {
         <div class="band-head">
           <h2 class="h2">The memory sits outside every model</h2>
           <p>
-            Switch from Claude Code to Cursor or Codex halfway through a task and the new agent reads the same notes.
-            One command writes the config for Claude Code, Cursor, Gemini and T3 Code, and prints the TOML block for
-            Codex.
+            Switch from Claude Code to Cursor, Codex, Antigravity, Windsurf or T3 Code halfway through a task and the
+            new agent reads the same notes. One command writes the MCP config for every harness.
           </p>
         </div>
 
         <ol class="flow">
-          <li><strong>your agents</strong>Claude Code, Cursor, Codex, Gemini and T3 Code</li>
+          <li><strong>your agents</strong>Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf and T3 Code</li>
           <li><strong>localbrain-mcp</strong>Reads stay inside the vault. Agent writes wait in inbox/.</li>
           <li><strong>index</strong>SQLite FTS5 and vectors in ~/.cache. Delete it and it rebuilds.</li>
           <li><strong>~/brain</strong>Your Markdown in git. The only copy that counts.</li>
         </ol>
 
-        <div class="split">
-          <ul class="md-list">
-            <li>
-              <strong>Pointers before pages</strong>
-              Search returns a path and a line. The agent then reads only the lines it needs.
-            </li>
-            <li>
-              <strong>Proposals and task leases</strong>
-              Agent notes land in inbox/ with the client's name on them and stay out of search until you promote them.
-              Leases stop two agents from taking the same task.
-            </li>
-            <li>
-              <strong>A narrower view for remote clients</strong>
-              With <code class="flag">--scope thin</code>, private folders are hidden from search, get, links, where and recent.
-            </li>
-          </ul>
-          <div class="term">
-            <div class="term__head">
-              <div class="seg" role="group" aria-label="Agent" id="harness-switcher">
-                <button type="button" data-harness="claude" aria-pressed="true">Claude Code</button>
-                <button type="button" data-harness="cursor" aria-pressed="false">Cursor</button>
-                <button type="button" data-harness="codex" aria-pressed="false">Codex</button>
-                <button type="button" data-harness="gemini" aria-pressed="false">Gemini</button>
-                <button type="button" data-harness="t3" aria-pressed="false">T3 Code</button>
-              </div>
-              <button type="button" class="term__copy" id="copy-harness-config">Copy config</button>
+        <div class="term gen">
+          <div class="term__head">
+            <div class="seg" role="group" aria-label="Agent" id="harness-switcher">
+              {
+                HARNESSES.map((h, i) => (
+                  <button type="button" data-harness={h.id} aria-pressed={i === 0 ? "true" : "false"}>
+                    {h.label}
+                  </button>
+                ))
+              }
             </div>
-            <pre class="term__out" id="harness-output"></pre>
+          </div>
+
+          <div class="gen__grid">
+            <div class="gen__form">
+              <label class="gen__field" for="harness-vault">
+                <span class="gen__field-name">Vault path</span>
+                <input
+                  id="harness-vault"
+                  class="gen__input"
+                  type="text"
+                  value="~/brain"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-describedby="harness-vault-error"
+                />
+                <span class="gen__error" id="harness-vault-error" role="alert" hidden></span>
+              </label>
+
+              <div class="gen__field">
+                <span class="gen__field-name">Transport</span>
+                <div class="seg" role="group" aria-label="Transport" id="harness-transport">
+                  <button type="button" data-transport="stdio" aria-pressed="true">stdio</button>
+                  <button type="button" data-transport="http" aria-pressed="false">Streamable HTTP</button>
+                </div>
+              </div>
+
+              <div class="gen__field">
+                <span class="gen__field-name">Scope</span>
+                <div class="seg" role="group" aria-label="Scope" id="harness-scope">
+                  <button type="button" data-scope="full" aria-pressed="true">Full</button>
+                  <button type="button" data-scope="thin" aria-pressed="false">Thin</button>
+                </div>
+                <span class="gen__hint" id="harness-scope-hint" hidden>Hides private/, raw/ and ledger/.</span>
+              </div>
+
+              <label class="gen__check" for="harness-readonly">
+                <input id="harness-readonly" type="checkbox" />
+                <span>
+                  <strong>Read-only</strong>
+                  <span class="gen__hint">Agents can search and read, not propose or lease.</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="gen__out">
+              <div class="gen__label">
+                <span>Run this</span>
+                <button type="button" class="term__copy" id="copy-harness-command">Copy command</button>
+              </div>
+              <pre class="term__out gen__cmd" id="harness-command">{`$ ${defaultHarness.command}`}</pre>
+              <p class="gen__subnote">
+                Writes the full path to <code>localbrain-mcp</code> and backs up an existing file. Best for apps opened
+                from the Dock.
+              </p>
+
+              <div class="gen__label">
+                <span>Or paste into <code id="harness-target">{HARNESSES[0].file}</code></span>
+                <button type="button" class="term__copy" id="copy-harness-config">Copy config</button>
+              </div>
+              <pre class="term__out" id="harness-output">{defaultHarness.config}</pre>
+
+              <div id="harness-serve-wrap" hidden>
+                <div class="gen__label">
+                  <span>Keep this running</span>
+                  <button type="button" class="term__copy" id="copy-harness-serve">Copy command</button>
+                </div>
+                <pre class="term__out gen__cmd" id="harness-serve"></pre>
+              </div>
+            </div>
           </div>
         </div>
+
+        <ul class="md-list md-list--row">
+          <li>
+            <strong>Pointers before pages</strong>
+            Search returns a path and a line. The agent then reads only the lines it needs.
+          </li>
+          <li>
+            <strong>Proposals and task leases</strong>
+            Agent notes land in inbox/ with the client's name on them and stay out of search until you promote them.
+            Leases stop two agents from taking the same task.
+          </li>
+          <li>
+            <strong>A narrower view for remote clients</strong>
+            With <code class="flag">--scope thin</code>, private folders are hidden from search, get, links, where and recent.
+          </li>
+        </ul>
       </div>
     </section>
 
@@ -697,7 +781,9 @@ const jsonLd = {
 
   <script>
     import { DEMO_DOCS, lookupEngineSnapshot, runDemoSearch } from "../data/demoCorpus";
-    import { noteLineHtml, VAULT_NOTES } from "../data/vaultNotes";
+    import { buildHarness, HARNESSES, vaultError, type HarnessId, type HarnessOptions } from "../data/harnessConfig";
+    import { buildSearchCall, runLiveCall, type LiveResult } from "../data/mcpLive";
+    import { citationLine, noteLineHtml, VAULT_NOTES } from "../data/vaultNotes";
     import { drive, onFrame, scrollToTarget, startScroll } from "../scroll/scrollEngine";
     import { clamp, easeOutCubic, range } from "../scroll/scrollMath";
 
@@ -957,7 +1043,11 @@ const jsonLd = {
     const sourceBadgeEl = document.getElementById("demo-source-badge");
     const resultsEl = document.getElementById("demo-results");
     const graphSvg = document.getElementById("demo-graph");
+    const mcpPane = document.getElementById("demo-mcp-pane");
     const mcpPre = document.getElementById("demo-mcp");
+    const runLiveBtn = document.getElementById("run-live-mcp") as HTMLButtonElement | null;
+    const liveStatusEl = document.getElementById("live-status");
+    const liveCitesEl = document.getElementById("live-cites");
     const inspectorEl = document.getElementById("demo-inspector");
     const modeSwitcher = document.getElementById("mode-switcher");
     const timeSwitcher = document.getElementById("time-switcher");
@@ -969,6 +1059,10 @@ const jsonLd = {
     let asOf = "";
     let rightPane: "graph" | "mcp" = "graph";
     let selectedPath = "wiki/decisions/adr-002-local-sqlite-hybrid.md";
+    let selectedLine: number | null = null;
+    let liveResult: LiveResult | null = null;
+    let liveRequestBody = "";
+    let liveInFlight = false;
 
     // Three narrow columns, so labels stay readable in a side pane and on a phone
     const GRAPH_NODES: Record<string, [label: string, x: number, y: number]> = {
@@ -1037,7 +1131,7 @@ const jsonLd = {
         source: "browser",
         hits: res.hits.map((h) => ({
           path: h.doc.path,
-          line: null,
+          line: citationLine(h.doc.path, q),
           title: h.doc.title,
           scope: h.doc.scope,
           updated: h.doc.updated,
@@ -1095,20 +1189,17 @@ const jsonLd = {
 
     function renderMcpTrace(query: string, res: ReturnType<typeof executePlaygroundQuery>) {
       if (!mcpPre) return;
-      const request = {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: {
-          name: "search",
-          arguments: {
-            query,
-            ...(mode === "bm25" ? { no_vectors: true } : {}),
-            ...(asOf ? { as_of: asOf } : {}),
-          },
-        },
-      };
-      const response = {
+      const reqBody = buildSearchCall(query, mode, asOf);
+      if (reqBody !== liveRequestBody) {
+        liveRequestBody = reqBody;
+        liveResult = null;
+      }
+      if (runLiveBtn) {
+        runLiveBtn.disabled = !query.trim() || liveInFlight;
+        runLiveBtn.setAttribute("aria-busy", String(liveInFlight));
+      }
+
+      const recordedResponse = {
         source: res.source === "engine" ? "engine-v0.1.0" : "browser-fallback",
         elapsed_ms: res.elapsedMs,
         hits: res.hits.slice(0, 3).map((h) => ({
@@ -1119,10 +1210,51 @@ const jsonLd = {
           superseded_by: h.supersededBy,
         })),
       };
-      mcpPre.textContent = `// MCP request (stdio)\n${JSON.stringify(request, null, 2)}\n\n// Compact pointer response\n${JSON.stringify(response, null, 2)}`;
+      const recordedTrace = `// MCP request (POST /mcp)\n${reqBody}\n\n// Recorded pointer response\n${JSON.stringify(recordedResponse, null, 2)}`;
+
+      if (liveCitesEl) liveCitesEl.replaceChildren();
+
+      if (liveResult && liveResult.kind === "live") {
+        if (liveStatusEl) {
+          liveStatusEl.textContent = liveResult.error
+            ? liveResult.error
+            : `HTTP ${liveResult.status} · ${liveResult.ms} ms round trip, network included`;
+        }
+        mcpPre.textContent = `// MCP request (POST /mcp)\n${reqBody}\n\n// Live response from /mcp\n${liveResult.raw}`;
+        if (liveCitesEl && liveResult.citations.length > 0) {
+          for (const cite of liveResult.citations) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "wb-cite";
+            const base = cite.path.split("/").pop() ?? cite.path;
+            btn.textContent = cite.line ? `${base}:${cite.line}` : base;
+            btn.setAttribute("aria-label", `Jump to ${cite.path}${cite.line ? ` line ${cite.line}` : ""}`);
+            btn.dataset.citePath = cite.path;
+            if (cite.line) btn.dataset.citeLine = String(cite.line);
+            liveCitesEl.append(btn);
+          }
+        }
+        return;
+      }
+
+      if (liveResult && liveResult.kind === "no-worker") {
+        if (liveStatusEl) {
+          liveStatusEl.textContent =
+            liveResult.status !== null
+              ? `No Worker at /mcp here (HTTP ${liveResult.status}). Showing the recorded trace.`
+              : "No Worker at /mcp here. Showing the recorded trace.";
+        }
+        mcpPre.textContent = recordedTrace;
+        return;
+      }
+
+      if (liveStatusEl && !liveInFlight) {
+        liveStatusEl.textContent = "Recorded trace";
+      }
+      mcpPre.textContent = recordedTrace;
     }
 
-    // The open note: the real file, with line numbers and the matched line marked
+    // The open note: the real file, with line numbers, matched line marked, and Copy citation
     function renderNote(hits: NormalizedHit[]) {
       if (!inspectorEl) return;
       if (!selectedPath) {
@@ -1133,8 +1265,9 @@ const jsonLd = {
       if (!text) return;
       const lines = text.trimEnd().split("\n");
       const fmEnd = lines.indexOf("---", 1);
-      const hitLine = hits.find((h) => h.path === selectedPath)?.line ?? null;
-      inspectorEl.innerHTML = `<div class="sheet__file"><span>${selectedPath}</span></div><div class="wb-note__lines" tabindex="0" role="region" aria-label="${selectedPath}">${lines
+      const hitLine = selectedLine ?? hits.find((h) => h.path === selectedPath)?.line ?? null;
+      const citeLabel = hitLine ? `${selectedPath}:${hitLine}` : selectedPath;
+      inspectorEl.innerHTML = `<div class="sheet__file"><span class="sheet__path">${citeLabel}</span><button type="button" class="term__copy" id="copy-citation" data-cite="${citeLabel}">Copy citation</button></div><div class="wb-note__lines" tabindex="0" role="region" aria-label="${selectedPath}">${lines
         .map(
           (line, i) =>
             `<div class="dl${i + 1 === hitLine ? " is-hit" : ""}"><span class="dl__no">${i + 1}</span><code class="dl__text">${noteLineHtml(
@@ -1182,9 +1315,9 @@ const jsonLd = {
             .join("");
         }
       }
-      if (graphSvg && mcpPre) {
+      if (graphSvg && mcpPane) {
         graphSvg.toggleAttribute("hidden", rightPane !== "graph");
-        mcpPre.hidden = rightPane !== "mcp";
+        mcpPane.hidden = rightPane !== "mcp";
       }
       renderGraph(activePaths);
       renderMcpTrace(q, res);
@@ -1193,6 +1326,7 @@ const jsonLd = {
 
     // A new search opens its best hit (or clears the note pane when there are zero hits)
     function runSearch() {
+      selectedLine = null;
       selectedPath = executePlaygroundQuery(queryInput?.value ?? "").hits[0]?.path ?? "";
       renderWorkbench();
     }
@@ -1231,12 +1365,14 @@ const jsonLd = {
     resultsEl?.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest("button[data-path]") as HTMLButtonElement | null;
       if (!btn?.dataset.path) return;
+      selectedLine = null;
       selectedPath = btn.dataset.path;
       renderWorkbench();
     });
     graphSvg?.addEventListener("click", (e) => {
       const node = (e.target as Element).closest("g[data-node]") as SVGGElement | null;
       if (!node?.dataset.node) return;
+      selectedLine = null;
       selectedPath = node.dataset.node;
       renderWorkbench();
     });
@@ -1245,8 +1381,45 @@ const jsonLd = {
       const node = (e.target as Element).closest("g[data-node]") as SVGGElement | null;
       if (!node?.dataset.node) return;
       e.preventDefault();
+      selectedLine = null;
       selectedPath = node.dataset.node;
       renderWorkbench();
+    });
+    inspectorEl?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("#copy-citation") as HTMLButtonElement | null;
+      if (!btn?.dataset.cite) return;
+      void copyText(btn, btn.dataset.cite, "Copy citation");
+    });
+    liveCitesEl?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-cite-path]") as HTMLButtonElement | null;
+      if (!btn?.dataset.citePath) return;
+      selectedPath = btn.dataset.citePath;
+      selectedLine = btn.dataset.citeLine ? Number(btn.dataset.citeLine) : null;
+      renderWorkbench();
+      const noteRegion = inspectorEl?.querySelector<HTMLElement>(".wb-note__lines");
+      noteRegion?.focus();
+      if (inspectorEl) {
+        const rect = inspectorEl.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > window.innerHeight) {
+          scrollToTarget("#demo-inspector");
+        }
+      }
+    });
+    runLiveBtn?.addEventListener("click", async () => {
+      const q = (queryInput?.value ?? "").trim();
+      if (!q || liveInFlight) return;
+      const bodyToSend = buildSearchCall(q, mode, asOf);
+      liveInFlight = true;
+      liveRequestBody = bodyToSend;
+      runLiveBtn.disabled = true;
+      runLiveBtn.setAttribute("aria-busy", "true");
+      if (liveStatusEl) liveStatusEl.textContent = "Calling /mcp…";
+      const result = await runLiveCall(bodyToSend);
+      liveInFlight = false;
+      if (bodyToSend === buildSearchCall(queryInput?.value ?? "", mode, asOf)) {
+        liveResult = result;
+        renderWorkbench();
+      }
     });
 
     renderWorkbench();
@@ -1392,123 +1565,102 @@ const jsonLd = {
     });
     setSyncSim("merge");
 
-    // Multi-harness connect panel (display + raw config for Copy button)
-    const harnessRawConfigs: Record<string, string> = {
-      claude: `{
-  "mcpServers": {
-    "localbrain": {
-      "type": "stdio",
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
-    }
-  }
-}`,
-      cursor: `{
-  "mcpServers": {
-    "localbrain": {
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
-    }
-  }
-}`,
-      codex: `[mcp_servers.localbrain]
-command = "localbrain-mcp"
-args = []
-env = { LOCALBRAIN_ROOT = "/path/to/your/brain" }`,
-      gemini: `{
-  "mcpServers": {
-    "localbrain": {
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
-    }
-  }
-}`,
-      t3: `{
-  "mcpServers": {
-    "localbrain": {
-      "transport": "stdio",
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
-    }
-  }
-}`,
-    };
-    const harnessSnippets: Record<string, string> = {
-      claude: `$ localbrain --root ~/brain connect --harness claude --apply
-<span class="t-muted"># Writes ~/.claude.json (with .bak backup)</span>
-{
-  "mcpServers": {
-    "localbrain": {
-      "type": "stdio",
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "~/brain" }
-    }
-  }
-}`,
-      cursor: `$ localbrain --root ~/brain connect --harness cursor --apply
-<span class="t-muted"># Writes ~/.cursor/mcp.json (with .bak backup)</span>
-{
-  "mcpServers": {
-    "localbrain": {
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "~/brain" }
-    }
-  }
-}`,
-      codex: `$ localbrain --root ~/brain connect --harness codex
-<span class="t-muted"># Paste into ~/.codex/config.toml</span>
-[mcp_servers.localbrain]
-command = "localbrain-mcp"
-args = []
-env = { LOCALBRAIN_ROOT = "~/brain" }`,
-      gemini: `$ localbrain --root ~/brain connect --harness gemini --apply
-<span class="t-muted"># Writes ~/.gemini/settings.json (with .bak backup)</span>
-{
-  "mcpServers": {
-    "localbrain": {
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "~/brain" }
-    }
-  }
-}`,
-      t3: `$ localbrain --root ~/brain connect --harness t3 --apply
-<span class="t-muted"># Writes ~/.t3/mcp.json (with .bak backup)</span>
-{
-  "mcpServers": {
-    "localbrain": {
-      "transport": "stdio",
-      "command": "localbrain-mcp",
-      "args": [],
-      "env": { "LOCALBRAIN_ROOT": "~/brain" }
-    }
-  }
-}`,
-    };
+    // Interactive 7-harness MCP config generator (textContent only — never innerHTML on user path)
     const harnessSwitcher = document.getElementById("harness-switcher");
+    const harnessVault = document.getElementById("harness-vault") as HTMLInputElement | null;
+    const harnessVaultErr = document.getElementById("harness-vault-error");
+    const harnessTransport = document.getElementById("harness-transport");
+    const harnessScope = document.getElementById("harness-scope");
+    const harnessScopeHint = document.getElementById("harness-scope-hint");
+    const harnessReadonly = document.getElementById("harness-readonly") as HTMLInputElement | null;
+    const harnessTarget = document.getElementById("harness-target");
+    const harnessCommand = document.getElementById("harness-command");
     const harnessOutput = document.getElementById("harness-output");
-    const copyHarnessBtn = document.getElementById("copy-harness-config");
-    let activeHarness = "claude";
-    function setHarness(key: string) {
-      activeHarness = key;
-      if (harnessOutput) harnessOutput.innerHTML = harnessSnippets[key] ?? "";
+    const harnessServeWrap = document.getElementById("harness-serve-wrap");
+    const harnessServe = document.getElementById("harness-serve");
+    const copyHarnessCmdBtn = document.getElementById("copy-harness-command") as HTMLButtonElement | null;
+    const copyHarnessBtn = document.getElementById("copy-harness-config") as HTMLButtonElement | null;
+    const copyHarnessServeBtn = document.getElementById("copy-harness-serve") as HTMLButtonElement | null;
+
+    const genState: HarnessOptions = {
+      harness: "claude",
+      vault: "~/brain",
+      scope: "full",
+      readonly: false,
+      transport: "stdio",
+    };
+    let lastValidGenerated = buildHarness(genState);
+
+    function renderHarnessGenerator() {
+      const rawVault = harnessVault?.value ?? "~/brain";
+      const err = vaultError(rawVault);
+      if (harnessVault) harnessVault.setAttribute("aria-invalid", err ? "true" : "false");
+      if (harnessVaultErr) {
+        harnessVaultErr.textContent = err ?? "";
+        harnessVaultErr.hidden = !err;
+      }
+      if (harnessScopeHint) harnessScopeHint.hidden = genState.scope !== "thin";
+
+      const meta = HARNESSES.find((h) => h.id === genState.harness) ?? HARNESSES[0];
+      if (harnessTarget) harnessTarget.textContent = meta.file;
+
+      const copyDisabled = Boolean(err);
+      if (copyHarnessCmdBtn) copyHarnessCmdBtn.disabled = copyDisabled;
+      if (copyHarnessBtn) copyHarnessBtn.disabled = copyDisabled;
+      if (copyHarnessServeBtn) copyHarnessServeBtn.disabled = copyDisabled;
+
+      if (err) return;
+
+      genState.vault = rawVault.trim();
+      const built = buildHarness(genState);
+      lastValidGenerated = built;
+      if (harnessCommand) harnessCommand.textContent = `$ ${built.command}`;
+      if (harnessOutput) harnessOutput.textContent = built.config;
+      if (harnessServeWrap && harnessServe) {
+        harnessServeWrap.hidden = !built.serve;
+        harnessServe.textContent = built.serve ? `$ ${built.serve}` : "";
+      }
     }
+
     harnessSwitcher?.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest("button[data-harness]") as HTMLButtonElement | null;
       if (!btn?.dataset.harness) return;
       harnessSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
       btn.setAttribute("aria-pressed", "true");
-      setHarness(btn.dataset.harness);
+      genState.harness = btn.dataset.harness as HarnessId;
+      renderHarnessGenerator();
+    });
+    harnessTransport?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-transport]") as HTMLButtonElement | null;
+      if (!btn?.dataset.transport) return;
+      harnessTransport.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      genState.transport = btn.dataset.transport === "http" ? "http" : "stdio";
+      renderHarnessGenerator();
+    });
+    harnessScope?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-scope]") as HTMLButtonElement | null;
+      if (!btn?.dataset.scope) return;
+      harnessScope.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      genState.scope = btn.dataset.scope === "thin" ? "thin" : "full";
+      renderHarnessGenerator();
+    });
+    harnessVault?.addEventListener("input", renderHarnessGenerator);
+    harnessReadonly?.addEventListener("change", () => {
+      genState.readonly = Boolean(harnessReadonly.checked);
+      renderHarnessGenerator();
+    });
+    copyHarnessCmdBtn?.addEventListener("click", () => {
+      void copyText(copyHarnessCmdBtn, lastValidGenerated.command, "Copy command", harnessCommand);
     });
     copyHarnessBtn?.addEventListener("click", () => {
-      void copyText(copyHarnessBtn, harnessRawConfigs[activeHarness] ?? "", "Copy config", harnessOutput);
+      void copyText(copyHarnessBtn, lastValidGenerated.config, "Copy config", harnessOutput);
     });
-    setHarness("claude");
+    copyHarnessServeBtn?.addEventListener("click", () => {
+      if (!lastValidGenerated.serve) return;
+      void copyText(copyHarnessServeBtn, lastValidGenerated.serve, "Copy command", harnessServe);
+    });
+    renderHarnessGenerator();
   </script>
 </Layout>

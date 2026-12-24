@@ -1,6 +1,6 @@
 # LocalBrain
 
-**One private, local-first, git-synced shared brain for Claude Code, Cursor, Codex, Gemini, and T3 Code.**
+**One private, local-first, git-synced shared brain for Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf, and T3 Code.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](packages/engine/pyproject.toml)
@@ -62,12 +62,12 @@ localbrain --root ~/brain sync push -m "update architecture notes"
 
 ---
 
-## Connect to Claude Code, Cursor, Codex, Gemini & T3 Code
+## Connect to Claude Code, Cursor, Codex, Antigravity, Gemini CLI, Windsurf & T3 Code
 
-Generate ready-to-use MCP configs for all supported harnesses in one command (dry-run by default; pass `--apply` to write JSON files):
+Generate and apply ready-to-use MCP configs (stdio or `--transport http`, with `--scope thin` / `--readonly` and automatic `.bak` backups) for all 7 supported harnesses in one command:
 
 ```bash
-localbrain --root ~/brain connect --harness all
+localbrain --root ~/brain connect --harness all --apply
 ```
 
 ### Claude Code (`~/.claude.json`) & Cursor (`.cursor/mcp.json`)
@@ -115,9 +115,9 @@ Measured locally with `pnpm bench` ([`benchmarks/run_bench.py`](benchmarks/run_b
 
 | Corpus Size | Hybrid p50 | Hybrid p95 | BM25-only p50 | Full Index Build | `< 50 ms` Gate |
 |---|---:|---:|---:|---:|---|
-| 100 notes | **4.28 ms** | 6.33 ms | 2.49 ms | 65.6 ms | PASS |
-| 500 notes | **11.28 ms** | 13.62 ms | 4.60 ms | 302 ms | PASS |
-| 1,000 notes | **22.97 ms** | 32.37 ms | 7.29 ms | 741 ms | PASS |
+| 100 notes | **4.30 ms** | 6.30 ms | 2.76 ms | 68.9 ms | PASS |
+| 500 notes | **12.55 ms** | 18.46 ms | 5.16 ms | 317 ms | PASS |
+| 1,000 notes | **23.03 ms** | 33.09 ms | 7.93 ms | 734 ms | PASS |
 
 Reproduce on your own hardware:
 

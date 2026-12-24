@@ -343,10 +343,9 @@ export function runDemoSearch(
       };
     });
 
-  const elapsedMs = Math.max(
-    0.4,
-    Number(
-      ((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0 + 5.8).toFixed(1),
+  const elapsedMs = Number(
+    Math.max(0, (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0).toFixed(
+      2,
     ),
   );
   return { hits, elapsedMs };

@@ -81,8 +81,8 @@ def main() -> None:
         payload = {
             "engine_version": __version__,
             "recorded_from": "packages/engine/src/localbrain/index.py",
-            "bench_p50_100_ms": 7.60,
-            "bench_p50_1000_ms": 33.86,
+            "bench_p50_100_ms": 4.30,
+            "bench_p50_1000_ms": 23.03,
             "graph": graph,
             "snapshots": snapshots,
         }

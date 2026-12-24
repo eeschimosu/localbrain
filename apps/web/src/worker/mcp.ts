@@ -1,4 +1,5 @@
 import { DEMO_DOCS, runDemoSearch } from "../data/demoCorpus.ts";
+import { citationLine } from "../data/vaultNotes.ts";
 
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 export const MAX_DEMO_QUERY_CHARS = 1000;
@@ -260,6 +261,7 @@ export function handleDemoMcp(rawReq: unknown): JsonRpcResponse | null {
         note: DATA_BOUNDARY_NOTE,
         hits: res.hits.map((h) => ({
           path: h.doc.path,
+          line: citationLine(h.doc.path, query),
           title: h.doc.title,
           scope: h.doc.scope,
           updated: h.doc.updated,

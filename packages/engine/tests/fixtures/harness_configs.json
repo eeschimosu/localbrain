@@ -1,0 +1,216 @@
+{
+  "vault": "/vault",
+  "command": "localbrain-mcp",
+  "cases": [
+    {
+      "variant": "stdio_default",
+      "harness": "claude",
+      "scope": "full",
+      "readonly": false,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"type\": \"stdio\",\n      \"command\": \"localbrain-mcp\",\n      \"args\": [],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_default",
+      "harness": "cursor",
+      "scope": "full",
+      "readonly": false,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_default",
+      "harness": "codex",
+      "scope": "full",
+      "readonly": false,
+      "transport": "stdio",
+      "format": "toml",
+      "config": "[mcp_servers.localbrain]\ncommand = \"localbrain-mcp\"\nargs = []\nenv = { LOCALBRAIN_ROOT = \"/vault\" }\n",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_default",
+      "harness": "gemini",
+      "scope": "full",
+      "readonly": false,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_default",
+      "harness": "antigravity",
+      "scope": "full",
+      "readonly": false,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_default",
+      "harness": "windsurf",
+      "scope": "full",
+      "readonly": false,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_default",
+      "harness": "t3",
+      "scope": "full",
+      "readonly": false,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_thin_ro",
+      "harness": "claude",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"type\": \"stdio\",\n      \"command\": \"localbrain-mcp\",\n      \"args\": [\n        \"--scope\",\n        \"thin\",\n        \"--readonly\"\n      ],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_thin_ro",
+      "harness": "cursor",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [\n        \"--scope\",\n        \"thin\",\n        \"--readonly\"\n      ],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_thin_ro",
+      "harness": "codex",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "stdio",
+      "format": "toml",
+      "config": "[mcp_servers.localbrain]\ncommand = \"localbrain-mcp\"\nargs = [\"--scope\", \"thin\", \"--readonly\"]\nenv = { LOCALBRAIN_ROOT = \"/vault\" }\n",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_thin_ro",
+      "harness": "gemini",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [\n        \"--scope\",\n        \"thin\",\n        \"--readonly\"\n      ],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_thin_ro",
+      "harness": "antigravity",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [\n        \"--scope\",\n        \"thin\",\n        \"--readonly\"\n      ],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_thin_ro",
+      "harness": "windsurf",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [\n        \"--scope\",\n        \"thin\",\n        \"--readonly\"\n      ],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "stdio_thin_ro",
+      "harness": "t3",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "stdio",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"command\": \"localbrain-mcp\",\n      \"args\": [\n        \"--scope\",\n        \"thin\",\n        \"--readonly\"\n      ],\n      \"env\": {\n        \"LOCALBRAIN_ROOT\": \"/vault\"\n      }\n    }\n  }\n}",
+      "serve_command": null
+    },
+    {
+      "variant": "http_thin_ro",
+      "harness": "claude",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "http",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:9447/mcp\"\n    }\n  }\n}",
+      "serve_command": "localbrain --root /vault mcp --http --scope thin --readonly"
+    },
+    {
+      "variant": "http_thin_ro",
+      "harness": "cursor",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "http",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"url\": \"http://127.0.0.1:9447/mcp\"\n    }\n  }\n}",
+      "serve_command": "localbrain --root /vault mcp --http --scope thin --readonly"
+    },
+    {
+      "variant": "http_thin_ro",
+      "harness": "codex",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "http",
+      "format": "toml",
+      "config": "[mcp_servers.localbrain]\nurl = \"http://127.0.0.1:9447/mcp\"\n",
+      "serve_command": "localbrain --root /vault mcp --http --scope thin --readonly"
+    },
+    {
+      "variant": "http_thin_ro",
+      "harness": "gemini",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "http",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"httpUrl\": \"http://127.0.0.1:9447/mcp\"\n    }\n  }\n}",
+      "serve_command": "localbrain --root /vault mcp --http --scope thin --readonly"
+    },
+    {
+      "variant": "http_thin_ro",
+      "harness": "antigravity",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "http",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"serverUrl\": \"http://127.0.0.1:9447/mcp\"\n    }\n  }\n}",
+      "serve_command": "localbrain --root /vault mcp --http --scope thin --readonly"
+    },
+    {
+      "variant": "http_thin_ro",
+      "harness": "windsurf",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "http",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"serverUrl\": \"http://127.0.0.1:9447/mcp\"\n    }\n  }\n}",
+      "serve_command": "localbrain --root /vault mcp --http --scope thin --readonly"
+    },
+    {
+      "variant": "http_thin_ro",
+      "harness": "t3",
+      "scope": "thin",
+      "readonly": true,
+      "transport": "http",
+      "format": "json",
+      "config": "{\n  \"mcpServers\": {\n    \"localbrain\": {\n      \"url\": \"http://127.0.0.1:9447/mcp\"\n    }\n  }\n}",
+      "serve_command": "localbrain --root /vault mcp --http --scope thin --readonly"
+    }
+  ]
+}

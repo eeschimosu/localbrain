@@ -128,7 +128,10 @@ def build_parser() -> argparse.ArgumentParser:
     # connect
     p_conn = sub.add_parser("connect", parents=[common], help="Generate or install MCP config for AI harnesses")
     p_conn.add_argument("--harness", choices=(*HARNESSES, "all"), default="all")
-    p_conn.add_argument("--apply", action="store_true", help="Write config to harness JSON file (default: dry-run)")
+    p_conn.add_argument("--scope", choices=("full", "thin"), default="full")
+    p_conn.add_argument("--readonly", action="store_true", default=False)
+    p_conn.add_argument("--transport", choices=("stdio", "http"), default="stdio")
+    p_conn.add_argument("--apply", action="store_true", help="Write config to harness file (default: dry-run)")
 
     # mcp
     p_mcp = sub.add_parser("mcp", parents=[common], help="Run the LocalBrain MCP server (stdio or HTTP)")
@@ -291,8 +294,17 @@ def _dispatch(args: argparse.Namespace, as_json: bool) -> int:
         return 0 if res["within_budget"] else 1
 
     if args.command == "connect":
-        res = connect_harnesses(cfg, target=args.harness, dry_run=not args.apply)
+        res = connect_harnesses(
+            cfg,
+            target=args.harness,
+            dry_run=not args.apply,
+            scope=args.scope,
+            readonly=bool(args.readonly),
+            transport=args.transport,
+        )
         _emit(res, as_json)
+        if args.apply and args.transport == "http" and res and res[0].get("serve_command"):
+            print(f"Start the server: {res[0]['serve_command']}", file=sys.stderr)
         return 0
 
     if args.command == "mcp":

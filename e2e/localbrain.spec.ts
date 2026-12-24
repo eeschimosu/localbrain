@@ -207,6 +207,54 @@ test.describe("LocalBrain landing page", () => {
     await page.locator('#pane-switcher button[data-pane="mcp"]').click();
     await expect(page.locator("#demo-mcp")).toBeVisible();
     await expect(page.locator("#demo-mcp")).toContainText('"method": "tools/call"');
+
+    // Unstubbed static server returns 501/404 -> graceful fallback to recorded trace
+    await page.locator("#run-live-mcp").click();
+    await expect(page.locator("#live-status")).toContainText("No Worker at /mcp");
+
+    // Stubbed POST /mcp returns live status + clickable path:line badges + copy citation
+    await page.route("**/mcp", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  mode: "hybrid",
+                  elapsed_ms: 1.2,
+                  hits: [
+                    {
+                      path: "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+                      line: 14,
+                      title: "ADR-002: Local SQLite Hybrid Search + Git Sync",
+                    },
+                  ],
+                }),
+              },
+            ],
+            isError: false,
+          },
+        }),
+      });
+    });
+    await page.locator('#preset-bar button[data-q="hosted vector database"]').click();
+    await page.locator("#run-live-mcp").click();
+    await expect(page.locator("#live-status")).toContainText("HTTP 200");
+    await expect(page.locator("#live-cites button")).toContainText(
+      "adr-002-local-sqlite-hybrid.md:14",
+    );
+    await page.locator("#live-cites button").first().click();
+    await expect(page.locator("#demo-inspector .sheet__path")).toContainText(
+      "wiki/decisions/adr-002-local-sqlite-hybrid.md:14",
+    );
+    await expect(page.locator("#copy-citation")).toBeVisible();
+    await page.unroute("**/mcp");
+
     await page.locator('#pane-switcher button[data-pane="graph"]').click();
 
     // Install tabs
@@ -215,13 +263,36 @@ test.describe("LocalBrain landing page", () => {
       "nix profile install github:eeschimosu/localbrain",
     );
 
-    // Sync & harness switchers
+    // Sync & 7-harness generator (Windsurf + HTTP + thin + read-only + XSS safety)
     await page.locator('#sync-switcher button[data-sim="secret"]').click();
     await expect(page.locator("#sync-output")).toContainText("Blocked by secret guard");
-    await page.locator('#harness-switcher button[data-harness="codex"]').click();
-    await expect(page.locator("#harness-output")).toContainText("[mcp_servers.localbrain]");
 
-    expect(problems).toEqual([]);
+    await page.locator('#harness-switcher button[data-harness="windsurf"]').click();
+    await page.locator('#harness-transport button[data-transport="http"]').click();
+    await page.locator('#harness-scope button[data-scope="thin"]').click();
+    await page.locator("#harness-readonly").check();
+    await expect(page.locator("#harness-output")).toContainText('"serverUrl"');
+    await expect(page.locator("#harness-command")).toContainText(
+      "localbrain --root ~/brain connect --harness windsurf --scope thin --readonly --transport http --apply",
+    );
+    await expect(page.locator("#harness-serve")).toContainText(
+      "localbrain --root ~/brain mcp --http --scope thin --readonly",
+    );
+
+    // XSS payload in vault path stays inert (rendered via textContent only)
+    await page.locator("#harness-vault").fill('/tmp/<img src=x onerror="window.__xss=1">');
+    await expect(page.locator("#harness-output")).toContainText('"serverUrl"');
+    const xssFired = await page.evaluate(() =>
+      Boolean((window as unknown as { __xss?: number }).__xss),
+    );
+    expect(xssFired).toBe(false);
+    await page.locator("#harness-vault").fill("~/brain");
+
+    // No clipped elements with Windsurf HTTP panel active
+    expect(await clippedElements(page)).toEqual([]);
+
+    // Ignore the intentional unstubbed POST /mcp 501 response from the fallback check above
+    expect(problems.filter((p) => !p.includes("/mcp") && !p.includes("status of 501"))).toEqual([]);
   });
 });
 

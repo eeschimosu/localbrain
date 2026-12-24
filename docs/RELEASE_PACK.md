@@ -18,8 +18,8 @@
 uv build packages/engine --out-dir /tmp/lb-dist-check
 
 # Observed artifacts:
-#   localbrain-0.1.0.tar.gz              (50 KB)
-#   localbrain-0.1.0-py3-none-any.whl    (48 KB)
+#   localbrain-0.1.0.tar.gz              (64 KB)
+#   localbrain-0.1.0-py3-none-any.whl    (58 KB)
 
 # Smoke-test the built wheel in an isolated ephemeral venv
 uvx --from /tmp/lb-dist-check/localbrain-0.1.0-py3-none-any.whl localbrain --version

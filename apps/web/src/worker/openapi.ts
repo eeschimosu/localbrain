@@ -229,6 +229,7 @@ export function buildOpenApiSpec(baseUrl: string = BASE_URL): Record<string, unk
                 type: "object",
                 properties: {
                   path: { type: "string" },
+                  line: { type: ["integer", "null"] },
                   title: { type: "string" },
                   scope: { type: "string" },
                   updated: { type: "string" },

@@ -48,6 +48,8 @@ writeFileSync(
         notFoundHandling: "404-page",
         runWorkerFirst: [
           "/",
+          "/privacy",
+          "/privacy/*",
           "/mcp",
           "/openapi.json",
           "/api/*",
