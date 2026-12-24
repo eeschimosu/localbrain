@@ -7,13 +7,55 @@ import type {
   TaskItem,
 } from "./types.ts";
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error ?? `Request failed (${res.status})`);
+const TOKEN_STORAGE_KEY = "localbrain-explorer-token";
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
   }
-  return data;
+}
+
+export function getStoredToken(): string {
+  try {
+    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setStoredToken(token: string): void {
+  try {
+    if (token.trim()) {
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    } else {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(init?.headers);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const res = await fetch(url, { ...init, headers });
+  let data: (T & { error?: string }) | null = null;
+  try {
+    data = (await res.json()) as T & { error?: string };
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status);
+  }
+  return data as T;
 }
 
 export function fetchHealth(): Promise<HealthReport> {

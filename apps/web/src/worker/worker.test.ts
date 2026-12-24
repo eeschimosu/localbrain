@@ -202,4 +202,49 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     const data = (await manifest.json()) as { transport: { endpoint: string } };
     expect(data.transport.endpoint).toBe("https://getlocalbrain.com/mcp");
   });
+
+  it("validates JSON-RPC payloads, notifications, body size caps, and query limits", async () => {
+    const nullBody = await handleWorkerRequest(
+      new Request("https://localbrain.iglustar.io/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "null",
+      }),
+      emptyEnv,
+    );
+    expect(nullBody.status).toBe(200);
+    const nullJson = (await nullBody.json()) as { error: { code: number } };
+    expect(nullJson.error.code).toBe(-32600);
+
+    const notif = await handleWorkerRequest(
+      new Request("https://localbrain.iglustar.io/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled" }),
+      }),
+      emptyEnv,
+    );
+    expect(notif.status).toBe(202);
+
+    const huge = await handleWorkerRequest(
+      new Request("https://localbrain.iglustar.io/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 9,
+          method: "tools/call",
+          params: { name: "search", arguments: { query: "a".repeat(70_000) } },
+        }),
+      }),
+      emptyEnv,
+    );
+    expect(huge.status).toBe(413);
+
+    const longRest = await handleWorkerRequest(
+      new Request(`https://localbrain.iglustar.io/api/demo/search?q=${"a".repeat(1200)}`),
+      emptyEnv,
+    );
+    expect(longRest.status).toBe(400);
+  });
 });

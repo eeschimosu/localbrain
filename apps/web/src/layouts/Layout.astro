@@ -1,7 +1,7 @@
 ---
 import "@fontsource-variable/space-grotesk";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/600.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/latin-600.css";
 import { SITE_URL } from "../config/site";
 
 interface Props {
@@ -40,10 +40,17 @@ const { title, description, canonical, jsonLd } = Astro.props;
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     {canonical && <meta property="og:url" content={canonical} />}
-    <meta property="og:image" content={`${SITE_URL}/og-card.svg`} />
+    <meta property="og:image" content={`${SITE_URL}/og-card.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="LocalBrain: Local-first, git-synced AI memory appliance with SQLite FTS5, ONNX embeddings, and MCP"
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${SITE_URL}/og-card.png`} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>

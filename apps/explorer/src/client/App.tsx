@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ApiError,
   fetchDoc,
   fetchEval,
   fetchGraph,
   fetchHealth,
   fetchInbox,
   fetchTasks,
+  getStoredToken,
   searchDocs,
+  setStoredToken,
 } from "./api.ts";
 import { DocReader } from "./components/DocReader.tsx";
 import { GraphCanvas } from "./components/GraphCanvas.tsx";
@@ -22,9 +25,19 @@ import type {
 } from "./types.ts";
 
 type TabId = "search" | "graph" | "sync" | "health";
+type ThemeMode = "light" | "dark";
+
+function readInitialTheme(): ThemeMode {
+  try {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
 
 export function App() {
   const [tab, setTab] = useState<TabId>("search");
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [query, setQuery] = useState("hosted vector database");
   const [scope, setScope] = useState("all");
   const [asOf, setAsOf] = useState("");
@@ -34,7 +47,7 @@ export function App() {
   const [elapsedMs, setElapsedMs] = useState<number>(0);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [docPayload, setDocPayload] = useState<DocPayload | null>(null);
-  const [docErrorPath, setDocErrorPath] = useState<string | null>(null);
+  const [docError, setDocError] = useState<{ path: string; msg: string } | null>(null);
 
   const [health, setHealth] = useState<HealthReport | null>(null);
   const [graph, setGraph] = useState<GraphData>({ nodes: [], edges: [] });
@@ -42,19 +55,53 @@ export function App() {
   const [inbox, setInbox] = useState<Array<{ name: string; path: string }>>([]);
   const [evalReport, setEvalReport] = useState<EvalReport | null>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [tokenInput, setTokenInput] = useState(getStoredToken);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingFocusRef = useRef(false);
+  const readerWrapRef = useRef<HTMLDivElement | null>(null);
+
+  function toggleTheme() {
+    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next === "dark" ? "#0e1116" : "#f5f4ef");
+    try {
+      localStorage.setItem("localbrain-theme", next);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   const loadMetadata = useCallback(async () => {
-    const [h, g, t, i] = await Promise.all([
-      fetchHealth(),
-      fetchGraph(),
-      fetchTasks(),
-      fetchInbox(),
-    ]);
-    setHealth(h);
-    setGraph(g);
-    setTasks(t.tasks);
-    setInbox(i.entries);
+    try {
+      const [h, g, t, i] = await Promise.all([
+        fetchHealth(),
+        fetchGraph(),
+        fetchTasks(),
+        fetchInbox(),
+      ]);
+      setLoadError(null);
+      setHealth(h);
+      setGraph(g);
+      setTasks(t.tasks);
+      setInbox(i.entries);
+      setAuthRequired(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthRequired(true);
+        setLoadError("Authentication required. Enter your LOCALBRAIN_EXPLORER_TOKEN to unlock.");
+      } else {
+        setLoadError(err instanceof Error ? err.message : "Failed to connect to Explorer API.");
+      }
+      return;
+    }
+
     try {
       const ev = await fetchEval();
       setEvalReport(ev);
@@ -64,41 +111,77 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([fetchHealth(), fetchGraph(), fetchTasks(), fetchInbox()]).then(([h, g, t, i]) => {
-      if (cancelled) return;
-      setHealth(h);
-      setGraph(g);
-      setTasks(t.tasks);
-      setInbox(i.entries);
-    });
-    fetchEval()
-      .then((ev) => {
-        if (!cancelled) setEvalReport(ev);
+    let active = true;
+    Promise.all([fetchHealth(), fetchGraph(), fetchTasks(), fetchInbox()])
+      .then(([h, g, t, i]) => {
+        if (!active) return;
+        setLoadError(null);
+        setHealth(h);
+        setGraph(g);
+        setTasks(t.tasks);
+        setInbox(i.entries);
+        setAuthRequired(false);
+        return fetchEval()
+          .then((ev) => {
+            if (active) setEvalReport(ev);
+          })
+          .catch(() => {
+            if (active) setEvalReport(null);
+          });
       })
-      .catch(() => {
-        if (!cancelled) setEvalReport(null);
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthRequired(true);
+          setLoadError("Authentication required. Enter your LOCALBRAIN_EXPLORER_TOKEN to unlock.");
+        } else {
+          setLoadError(err instanceof Error ? err.message : "Failed to connect to Explorer API.");
+        }
       });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, []);
+  }, [reloadNonce]);
+
+  useEffect(() => {
+    if (tab === "search" && pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      searchInputRef.current?.focus();
+    }
+  }, [tab]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = document.activeElement?.tagName;
+      const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (e.key === "/" && !inField) {
+        e.preventDefault();
+        if (tab !== "search") {
+          pendingFocusRef.current = true;
+          setTab("search");
+        } else {
+          searchInputRef.current?.focus();
+        }
+        return;
+      }
       if (
-        e.key === "/" &&
-        document.activeElement?.tagName !== "INPUT" &&
-        document.activeElement?.tagName !== "TEXTAREA"
+        tab === "search" &&
+        !inField &&
+        hits.length > 0 &&
+        (e.key === "ArrowDown" || e.key === "ArrowUp")
       ) {
         e.preventDefault();
-        setTab("search");
-        searchInputRef.current?.focus();
+        const curIdx = hits.findIndex((h) => h.path === selectedPath);
+        const delta = e.key === "ArrowDown" ? 1 : -1;
+        const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + hits.length) % hits.length;
+        const nextHit = hits[nextIdx];
+        if (nextHit) setSelectedPath(nextHit.path);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [tab, hits, selectedPath]);
 
   useEffect(() => {
     let active = true;
@@ -106,6 +189,8 @@ export function App() {
       try {
         const res = await searchDocs({ q: query, scope, asOf, noVectors });
         if (!active) return;
+        setSearchError(null);
+        setAuthRequired(false);
         setElapsedMs(res.elapsed_ms);
         if (res.hits.length > 0) {
           setHits(res.hits);
@@ -135,9 +220,17 @@ export function App() {
           setSelectedPath((prev) => prev ?? fallbackHits[0]?.path ?? null);
         } else {
           setHits([]);
+          setSelectedPath(null);
         }
-      } catch {
-        if (active) setHits([]);
+      } catch (err) {
+        if (!active) return;
+        setHits([]);
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthRequired(true);
+          setSearchError("Unauthorized (401). Enter your Bearer token above.");
+        } else {
+          setSearchError(err instanceof Error ? err.message : "Search request failed.");
+        }
       }
     }, 60);
 
@@ -145,7 +238,7 @@ export function App() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [query, scope, asOf, noVectors]);
+  }, [query, scope, asOf, noVectors, reloadNonce]);
 
   useEffect(() => {
     if (!selectedPath) {
@@ -156,50 +249,83 @@ export function App() {
       .then((data) => {
         if (active) {
           setDocPayload(data);
-          setDocErrorPath(null);
+          setDocError(null);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (active) {
           setDocPayload(null);
-          setDocErrorPath(selectedPath);
+          setDocError({
+            path: selectedPath,
+            msg: err instanceof Error ? err.message : "Failed to load note.",
+          });
         }
       });
     return () => {
       active = false;
     };
-  }, [selectedPath]);
+  }, [selectedPath, reloadNonce]);
 
   const activeHit = hits.find((h) => h.path === selectedPath) ?? null;
+  const activeGraphNode = graph.nodes.find((n) => n.id === selectedPath) ?? null;
   const visiblePayload = selectedPath && docPayload?.doc.path === selectedPath ? docPayload : null;
-  const isDocLoading = Boolean(selectedPath) && !visiblePayload && docErrorPath !== selectedPath;
+  const activeDocError = selectedPath && docError?.path === selectedPath ? docError.msg : null;
+  const isDocLoading = Boolean(selectedPath) && !visiblePayload && !activeDocError;
 
-  function openNote(path: string) {
+  function openNote(path: string, scrollOnMobile = false) {
     setSelectedPath(path);
     setTab("search");
+    if (scrollOnMobile && window.innerWidth <= 860) {
+      window.setTimeout(() => {
+        readerWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
   }
+
+  function handleTokenSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setStoredToken(tokenInput);
+    setReloadNonce((n) => n + 1);
+  }
+
+  const dotClass = !health
+    ? loadError
+      ? "fail"
+      : "pending"
+    : health.verdict === "FAIL"
+      ? "fail"
+      : health.verdict === "WARN"
+        ? "warn"
+        : "ok";
 
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <rect width="64" height="64" rx="14" fill="#0E1116" />
-            <path d="M21 18V46" stroke="#F5F4EF" strokeWidth="4.5" strokeLinecap="round" />
-            <path
-              d="M21 37C21 29 43 32 43 22"
-              stroke="#F5F4EF"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <circle cx="21" cy="18" r="4.5" fill="#F5F4EF" />
-            <circle cx="21" cy="46" r="4" fill="#0E1116" stroke="#F5F4EF" strokeWidth="3" />
-            <circle cx="43" cy="21" r="6.5" fill="#E8471E" />
-          </svg>
-          <span>localbrain explorer</span>
+        <div className="brand-group">
+          <div className="brand">
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <rect width="64" height="64" rx="14" fill="#0E1116" />
+              <path d="M21 18V46" stroke="#F5F4EF" strokeWidth="4.5" strokeLinecap="round" />
+              <path
+                d="M21 37C21 29 43 32 43 22"
+                stroke="#F5F4EF"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+              <circle cx="21" cy="18" r="4.5" fill="#F5F4EF" />
+              <circle cx="21" cy="46" r="4" fill="#0E1116" stroke="#F5F4EF" strokeWidth="3" />
+              <circle cx="43" cy="21" r="6.5" fill="#E8471E" />
+            </svg>
+            <span>localbrain explorer</span>
+          </div>
+          {health?.root && (
+            <span className="vault-root" title={health.root}>
+              {health.root}
+            </span>
+          )}
         </div>
 
-        <nav className="nav-tabs" role="tablist" aria-label="Explorer views">
+        <nav className="nav-tabs" aria-label="Explorer views">
           {(
             [
               ["search", "Search"],
@@ -211,9 +337,8 @@ export function App() {
             <button
               key={id}
               type="button"
-              role="tab"
               className="nav-tab"
-              aria-selected={tab === id}
+              aria-current={tab === id ? "page" : undefined}
               onClick={() => setTab(id)}
             >
               {label}
@@ -221,19 +346,73 @@ export function App() {
           ))}
         </nav>
 
-        <div className="status-line">
-          <span
-            className={`verdict-dot ${
-              health?.verdict === "FAIL" ? "fail" : health?.verdict === "WARN" ? "warn" : ""
-            }`}
-          />
-          <span>
-            {health
-              ? `${health.stats.total_docs} notes · ${health.stats.embed_backend}`
-              : "connecting..."}
-          </span>
+        <div className="topbar-right">
+          <button
+            type="button"
+            className="status-btn"
+            onClick={() => setTab("health")}
+            title={
+              health
+                ? `Vault verdict: ${health.verdict} (${health.warnings.length} warnings, ${health.failures.length} failures)`
+                : "Inspect vault health"
+            }
+          >
+            <span className={`verdict-dot ${dotClass}`} />
+            <span className="status-text">
+              {health
+                ? `${health.verdict} · ${health.stats.total_docs} notes · ${health.stats.embed_backend}`
+                : loadError
+                  ? "API error"
+                  : "connecting..."}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {theme === "dark" ? "Light" : "Dark"}
+          </button>
         </div>
       </header>
+
+      {(loadError || authRequired) && (
+        <div className="api-banner" role="alert">
+          <div className="api-banner__row">
+            <span>{loadError ?? "Explorer API requires a Bearer token."}</span>
+            {!authRequired && (
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => setReloadNonce((n) => n + 1)}
+              >
+                Retry
+              </button>
+            )}
+          </div>
+          {authRequired && (
+            <form className="token-form" onSubmit={handleTokenSubmit}>
+              <label htmlFor="explorer-token-input" className="sr-only">
+                Explorer Bearer Token
+              </label>
+              <input
+                id="explorer-token-input"
+                type="password"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                placeholder="Paste LOCALBRAIN_EXPLORER_TOKEN"
+                required
+              />
+              <button type="submit" className="primary-btn">
+                Unlock
+              </button>
+            </form>
+          )}
+        </div>
+      )}
 
       {tab === "search" && (
         <main className="workspace">
@@ -278,28 +457,33 @@ export function App() {
                   </button>
                 </div>
 
-                <input
-                  type="date"
-                  className="date-input"
-                  value={asOf}
-                  onChange={(e) => setAsOf(e.target.value)}
-                  aria-label="Time-travel as-of date"
-                  title="Time-travel supersession (--as-of)"
-                />
+                <label className="date-label">
+                  <span>As of</span>
+                  <input
+                    type="date"
+                    className="date-input"
+                    value={asOf}
+                    onChange={(e) => setAsOf(e.target.value)}
+                    title="Time-travel supersession (--as-of)"
+                  />
+                </label>
               </div>
             </div>
 
             <ul className="results-list">
-              {hits.length === 0 ? (
-                <li
-                  style={{
-                    padding: "1.25rem",
-                    color: "var(--ink-muted)",
-                    fontSize: "var(--text-sm)",
-                  }}
-                >
-                  No matching notes found.
+              {searchError ? (
+                <li className="empty-state empty-state--err">
+                  <p>{searchError}</p>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => setReloadNonce((n) => n + 1)}
+                  >
+                    Retry
+                  </button>
                 </li>
+              ) : hits.length === 0 ? (
+                <li className="empty-state">No matching notes found.</li>
               ) : (
                 hits.map((hit) => (
                   <li className="result-item" key={hit.path}>
@@ -307,7 +491,7 @@ export function App() {
                       type="button"
                       className="result-btn"
                       aria-current={hit.path === selectedPath ? "true" : undefined}
-                      onClick={() => setSelectedPath(hit.path)}
+                      onClick={() => openNote(hit.path, true)}
                     >
                       <span className="result-title">{hit.title}</span>
                       <span className="result-path">
@@ -330,23 +514,32 @@ export function App() {
             </ul>
           </aside>
 
-          <DocReader
-            payload={visiblePayload}
-            activeHit={activeHit}
-            loading={isDocLoading}
-            onSelectPath={openNote}
-          />
+          <div ref={readerWrapRef} className="reader-wrap">
+            <DocReader
+              payload={visiblePayload}
+              activeHit={activeHit}
+              graphNode={activeGraphNode}
+              loading={isDocLoading}
+              error={activeDocError}
+              onSelectPath={(path) => openNote(path, true)}
+            />
+          </div>
         </main>
       )}
 
       {tab === "graph" && (
-        <GraphCanvas graph={graph} selectedPath={selectedPath} onSelect={openNote} />
+        <GraphCanvas
+          graph={graph}
+          selectedPath={selectedPath}
+          onSelect={(path) => openNote(path, true)}
+        />
       )}
       {tab === "sync" && (
         <SyncSecurityPanel
           health={health}
           tasks={tasks}
           inbox={inbox}
+          loadError={loadError}
           onProposalCreated={() => void loadMetadata()}
         />
       )}

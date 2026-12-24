@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -12,10 +12,13 @@ const MIME: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
 };
 
 const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
 const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface ExplorerAppOptions {
   bearerToken?: string;
@@ -46,11 +49,21 @@ export function createExplorerApp(
     }),
   );
 
-  // DNS-rebinding Host guard + optional Bearer token auth for local/tunneled access
+  // DNS-rebinding Host guard + cross-origin POST/CSRF guard + optional Bearer token auth
   app.use("/api/*", async (c, next) => {
     const host = c.req.header("host");
     if (host && !LOCAL_HOST_RE.test(host.trim())) {
       return c.json({ error: "Forbidden host header (DNS rebinding guard)" }, 403);
+    }
+    const origin = c.req.header("origin");
+    if (c.req.method === "POST") {
+      if (origin && !LOCAL_ORIGIN_RE.test(origin.trim())) {
+        return c.json({ error: "Forbidden cross-origin POST request" }, 403);
+      }
+      const ctype = (c.req.header("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase();
+      if (ctype !== "application/json") {
+        return c.json({ error: "Unsupported Media Type: expected application/json" }, 415);
+      }
     }
     if (bearerToken) {
       const auth = c.req.header("authorization") ?? "";
@@ -62,31 +75,48 @@ export function createExplorerApp(
   });
 
   app.get("/api/health", async (c) => {
-    await bridge.ensureInitialized();
-    const data = await bridge.run(["health"]);
-    return c.json(data);
+    try {
+      await bridge.ensureInitialized();
+      const data = await bridge.run(["health"]);
+      return c.json(data);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : "Health check failed" }, 500);
+    }
   });
 
   app.get("/api/search", async (c) => {
-    await bridge.ensureInitialized();
+    try {
+      await bridge.ensureInitialized();
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : "Vault not initialized" }, 500);
+    }
     const q = (c.req.query("q") ?? "").trim();
     const scope = (c.req.query("scope") ?? "").trim();
     const asOf = (c.req.query("as_of") ?? "").trim();
     const noVectors = c.req.query("no_vectors") === "1";
     const k = Math.min(25, Math.max(1, Number(c.req.query("k") ?? "12") || 12));
 
+    if (asOf && !ISO_DATE_RE.test(asOf)) {
+      return c.json({ error: "Invalid as_of date; expected YYYY-MM-DD" }, 400);
+    }
+
     if (!q) {
       const graph = await bridge.run<{ nodes: Array<Record<string, unknown>> }>(["index", "graph"]);
       return c.json({ query: "", elapsed_ms: 0, hits: [], all_docs: graph.nodes });
     }
 
-    const args = ["search", q, "--k", String(k)];
-    if (scope && scope !== "all") args.push("--scope", scope);
-    if (asOf) args.push("--as-of", asOf);
+    const args = ["search", `--k=${k}`];
+    if (scope && scope !== "all") args.push(`--scope=${scope}`);
+    if (asOf) args.push(`--as-of=${asOf}`);
     if (noVectors) args.push("--no-vectors");
+    args.push("--", q);
 
-    const data = await bridge.run(args);
-    return c.json(data);
+    try {
+      const data = await bridge.run(args);
+      return c.json(data);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : "Search failed" }, 400);
+    }
   });
 
   app.get("/api/graph", async (c) => {
@@ -103,8 +133,8 @@ export function createExplorerApp(
     }
     try {
       const [doc, links] = await Promise.all([
-        bridge.run(["get", path]),
-        bridge.run(["links", path]),
+        bridge.run(["get", "--", path]),
+        bridge.run(["links", "--", path]),
       ]);
       return c.json({ doc, links });
     } catch (err) {
@@ -119,7 +149,7 @@ export function createExplorerApp(
 
   app.get("/api/tasks", async (c) => {
     await bridge.ensureInitialized();
-    const data = await bridge.run(["task", "list", "--status", "all"]);
+    const data = await bridge.run(["task", "list", "--status=all"]);
     return c.json({ tasks: data });
   });
 
@@ -128,6 +158,7 @@ export function createExplorerApp(
     try {
       const listing = await bridge.run<{ entries?: Array<{ name: string; path: string }> }>([
         "get",
+        "--",
         "inbox",
       ]);
       return c.json({ entries: listing.entries ?? [] });
@@ -138,23 +169,34 @@ export function createExplorerApp(
 
   app.post("/api/propose", async (c) => {
     await bridge.ensureInitialized();
-    const body = (await c.req.json()) as { title?: string; body?: string; kind?: string };
-    const title = (body.title ?? "").trim();
-    const content = (body.body ?? "").trim();
-    const kind = (body.kind ?? "note").trim();
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: "Malformed JSON request body." }, 400);
+    }
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      return c.json({ error: "Request body must be a JSON object." }, 400);
+    }
+    const body = rawBody as Record<string, unknown>;
+    if (typeof body.title !== "string" || typeof body.body !== "string") {
+      return c.json({ error: "Both title and body must be strings." }, 400);
+    }
+    if (body.kind !== undefined && typeof body.kind !== "string") {
+      return c.json({ error: "kind must be a string." }, 400);
+    }
+    const title = body.title.trim();
+    const content = body.body.trim();
+    const kind = (body.kind ?? "note").trim() || "note";
     if (!title || !content) {
       return c.json({ error: "Both title and body are required." }, 400);
     }
     try {
-      const res = await bridge.run([
-        "propose",
-        "--title",
-        title,
-        "--body",
+      // Pass body via stdin to avoid OS argv size limits (E2BIG) on large notes
+      const res = await bridge.run(
+        ["propose", `--title=${title}`, `--kind=${kind}`, "--body-stdin"],
         content,
-        "--kind",
-        kind,
-      ]);
+      );
       return c.json(res, 201);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Proposal rejected";
@@ -170,14 +212,14 @@ export function createExplorerApp(
 
   app.get("/api/connect", async (c) => {
     await bridge.ensureInitialized();
-    const data = await bridge.run(["connect", "--harness", "all"]);
+    const data = await bridge.run(["connect", "--harness=all"]);
     return c.json({ harnesses: data });
   });
 
   app.get("/api/eval", async (c) => {
     await bridge.ensureInitialized();
     try {
-      const data = await bridge.run(["eval", "--k", "3"]);
+      const data = await bridge.run(["eval", "--k=3"]);
       return c.json(data);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : "Eval unavailable" }, 404);
@@ -185,14 +227,20 @@ export function createExplorerApp(
   });
 
   if (staticDir && existsSync(staticDir)) {
+    const resolvedStatic = resolve(staticDir);
     app.get("*", (c) => {
       const reqPath = c.req.path === "/" ? "/index.html" : c.req.path;
       const safeRel = reqPath.replace(/^\/+/, "");
-      let filePath = resolve(staticDir, safeRel);
-      if (!filePath.startsWith(resolve(staticDir)) || !existsSync(filePath)) {
-        filePath = resolve(staticDir, "index.html");
+      let filePath = resolve(resolvedStatic, safeRel);
+      const isValidFile =
+        filePath.startsWith(resolvedStatic) && existsSync(filePath) && statSync(filePath).isFile();
+      if (!isValidFile) {
+        if (reqPath.startsWith("/assets")) {
+          return c.text("Not found", 404);
+        }
+        filePath = resolve(resolvedStatic, "index.html");
       }
-      if (!existsSync(filePath)) {
+      if (!existsSync(filePath) || !statSync(filePath).isFile()) {
         return c.text("Not found", 404);
       }
       const ext = extname(filePath);

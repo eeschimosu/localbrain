@@ -98,4 +98,42 @@ describe("Hono 4 Explorer API", () => {
     });
     expect(goodAuth.status).toBe(200);
   });
+
+  it("blocks cross-origin POST, non-JSON POST, invalid propose bodies, and supports leading-dash queries & large proposals", async () => {
+    const crossOrigin = await app.request("/api/propose", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:4317",
+        Origin: "https://evil.example",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title: "Evil", body: "Nope" }),
+    });
+    expect(crossOrigin.status).toBe(403);
+
+    const badMime = await app.request("/api/propose", {
+      method: "POST",
+      headers: { Host: "127.0.0.1:4317", "Content-Type": "text/plain" },
+      body: JSON.stringify({ title: "Plain", body: "Nope" }),
+    });
+    expect(badMime.status).toBe(415);
+
+    const badType = await app.request("/api/propose", {
+      method: "POST",
+      headers: { Host: "127.0.0.1:4317", "Content-Type": "application/json" },
+      body: JSON.stringify({ title: 123, body: null }),
+    });
+    expect(badType.status).toBe(400);
+
+    const dashQuery = await app.request("/api/search?q=-foo");
+    expect(dashQuery.status).toBe(200);
+
+    const bigBody = "clean engineering context ".repeat(7000);
+    const bigRes = await app.request("/api/propose", {
+      method: "POST",
+      headers: { Host: "127.0.0.1:4317", "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Large Stdin Proposal", body: bigBody, kind: "note" }),
+    });
+    expect(bigRes.status).toBe(201);
+  });
 });

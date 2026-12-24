@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import array
 import os
 import re
 import sqlite3
 import time
+import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -60,9 +62,11 @@ def connect_db(path: Path | str, timeout: float = 5.0) -> sqlite3.Connection:
     con = sqlite3.connect(str(path), timeout=timeout, isolation_level=None)
     con.row_factory = sqlite3.Row
     try:
+        con.execute(f"PRAGMA busy_timeout={int(timeout * 1000)}")
         con.execute("PRAGMA journal_mode=WAL")
         con.execute("PRAGMA synchronous=NORMAL")
         con.execute("PRAGMA temp_store=MEMORY")
+        con.execute("PRAGMA cache_size=-16000")
     except sqlite3.OperationalError:
         pass
     return con
@@ -75,12 +79,17 @@ def _strip_rel_prefix(raw: str) -> str:
     return norm.lstrip("/")
 
 
+def _normalize_segment(seg: str) -> str:
+    return unicodedata.normalize("NFC", seg.strip().strip("/")).casefold()
+
+
 def _is_excluded(path: str, exclude_prefixes: tuple[str, ...] | None) -> bool:
     if not exclude_prefixes:
         return False
     norm = _strip_rel_prefix(path)
-    first = norm.split("/", 1)[0]
-    return first in exclude_prefixes
+    first = _normalize_segment(norm.split("/", 1)[0])
+    excluded = {_normalize_segment(p) for p in exclude_prefixes if p}
+    return first in excluded
 
 
 def ensure_schema(con: sqlite3.Connection) -> None:
@@ -91,76 +100,115 @@ def ensure_schema(con: sqlite3.Connection) -> None:
         current = None
 
     if current == SCHEMA_VERSION:
+        # Ensure new performance index exists on existing v2 databases without migration reset
+        try:
+            idx_row = con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_vecs_backend'"
+            ).fetchone()
+            if not idx_row:
+                con.execute("CREATE INDEX IF NOT EXISTS idx_vecs_backend ON vecs(backend)")
+        except sqlite3.OperationalError:
+            pass
         return
 
-    if current is not None:
-        con.executescript(
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        try:
+            row = con.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            current = row["value"] if row else None
+        except sqlite3.OperationalError:
+            current = None
+
+        if current == SCHEMA_VERSION:
+            con.execute("COMMIT")
+            return
+
+        if current is not None:
+            con.execute("DROP TABLE IF EXISTS docs")
+            con.execute("DROP TABLE IF EXISTS fts")
+            con.execute("DROP TABLE IF EXISTS links")
+            con.execute("DROP TABLE IF EXISTS vecs")
+
+        con.execute(
             """
-            DROP TABLE IF EXISTS docs;
-            DROP TABLE IF EXISTS fts;
-            DROP TABLE IF EXISTS links;
-            DROP TABLE IF EXISTS vecs;
+            CREATE TABLE IF NOT EXISTS docs(
+                id INTEGER PRIMARY KEY,
+                path TEXT UNIQUE NOT NULL,
+                scope TEXT NOT NULL,
+                name TEXT NOT NULL,
+                mtime_ns INTEGER NOT NULL,
+                size INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                updated TEXT NOT NULL,
+                doc_type TEXT NOT NULL,
+                version TEXT NOT NULL,
+                status TEXT NOT NULL,
+                as_of TEXT NOT NULL,
+                valid_from TEXT NOT NULL,
+                superseded_by TEXT NOT NULL,
+                successor TEXT,
+                provenance TEXT NOT NULL,
+                tags TEXT NOT NULL,
+                body_start_line INTEGER NOT NULL DEFAULT 1
+            )
             """
         )
-
-    con.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS docs(
-            id INTEGER PRIMARY KEY,
-            path TEXT UNIQUE NOT NULL,
-            scope TEXT NOT NULL,
-            name TEXT NOT NULL,
-            mtime_ns INTEGER NOT NULL,
-            size INTEGER NOT NULL,
-            title TEXT NOT NULL,
-            description TEXT NOT NULL,
-            updated TEXT NOT NULL,
-            doc_type TEXT NOT NULL,
-            version TEXT NOT NULL,
-            status TEXT NOT NULL,
-            as_of TEXT NOT NULL,
-            valid_from TEXT NOT NULL,
-            superseded_by TEXT NOT NULL,
-            successor TEXT,
-            provenance TEXT NOT NULL,
-            tags TEXT NOT NULL,
-            body_start_line INTEGER NOT NULL DEFAULT 1
-        );
-        CREATE TABLE IF NOT EXISTS vecs(
-            path TEXT NOT NULL,
-            chunk INTEGER NOT NULL,
-            version TEXT NOT NULL,
-            backend TEXT NOT NULL,
-            v BLOB NOT NULL,
-            PRIMARY KEY(path, chunk)
-        );
-        CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(
-            path UNINDEXED,
-            name,
-            title,
-            description,
-            tags,
-            body,
-            tokenize='porter unicode61'
-        );
-        CREATE TABLE IF NOT EXISTS links(
-            src TEXT NOT NULL,
-            target TEXT NOT NULL,
-            dst TEXT
-        );
-        CREATE INDEX IF NOT EXISTS idx_links_src ON links(src);
-        CREATE INDEX IF NOT EXISTS idx_links_dst ON links(dst);
-        CREATE INDEX IF NOT EXISTS idx_docs_scope ON docs(scope);
-        CREATE TABLE IF NOT EXISTS meta(
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        );
-        """
-    )
-    con.execute(
-        "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', ?)",
-        (SCHEMA_VERSION,),
-    )
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS vecs(
+                path TEXT NOT NULL,
+                chunk INTEGER NOT NULL,
+                version TEXT NOT NULL,
+                backend TEXT NOT NULL,
+                v BLOB NOT NULL,
+                PRIMARY KEY(path, chunk)
+            )
+            """
+        )
+        con.execute(
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(
+                path UNINDEXED,
+                name,
+                title,
+                description,
+                tags,
+                body,
+                tokenize='porter unicode61'
+            )
+            """
+        )
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS links(
+                src TEXT NOT NULL,
+                target TEXT NOT NULL,
+                dst TEXT
+            )
+            """
+        )
+        con.execute("CREATE INDEX IF NOT EXISTS idx_links_src ON links(src)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_links_dst ON links(dst)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_docs_scope ON docs(scope)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_vecs_backend ON vecs(backend)")
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS meta(
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+            """
+        )
+        con.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', ?)",
+            (SCHEMA_VERSION,),
+        )
+        con.execute("COMMIT")
+    except Exception:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        raise
 
 
 def _walk_markdown(cfg: BrainConfig) -> list[tuple[str, Path, os.stat_result]]:
@@ -168,12 +216,16 @@ def _walk_markdown(cfg: BrainConfig) -> list[tuple[str, Path, os.stat_result]]:
     root = cfg.root
     if not root.is_dir():
         return results
-    for dirpath, dirnames, filenames in os.walk(root):
+    root_real = root.resolve()
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         rel_dir = Path(dirpath).relative_to(root).as_posix()
         rel_dir = "" if rel_dir == "." else rel_dir
-        # Prune skipped directories in place
+        # Prune skipped and symlinked directories in place
         pruned: list[str] = []
         for d in sorted(dirnames):
+            dir_full = Path(dirpath) / d
+            if dir_full.is_symlink():
+                continue
             cand = f"{rel_dir}/{d}" if rel_dir else d
             if d.startswith(".") or cfg.should_skip(cand + "/x"):
                 continue
@@ -189,9 +241,12 @@ def _walk_markdown(cfg: BrainConfig) -> list[tuple[str, Path, os.stat_result]]:
             if cfg.should_skip(rel):
                 continue
             full = Path(dirpath) / fname
+            if full.is_symlink():
+                continue
             try:
+                full.resolve().relative_to(root_real)
                 st = full.stat()
-            except OSError:
+            except (OSError, ValueError):
                 continue
             results.append((rel, full, st))
     return results
@@ -230,15 +285,18 @@ def _resolve_all_links_and_successors(con: sqlite3.Connection) -> None:
         stem = row["name"].lower()
         stem_map.setdefault(stem, []).append(p)
 
+    doc_updates: list[tuple[str | None, str]] = []
     for row in rows:
         sup = row["superseded_by"]
         succ = _resolve_target(sup, path_map, stem_map) if sup else None
-        con.execute("UPDATE docs SET successor=? WHERE path=?", (succ, row["path"]))
+        doc_updates.append((succ, row["path"]))
+    if doc_updates:
+        con.executemany("UPDATE docs SET successor=? WHERE path=?", doc_updates)
 
     link_rows = con.execute("SELECT rowid, target FROM links").fetchall()
-    for lrow in link_rows:
-        dst = _resolve_target(lrow["target"], path_map, stem_map)
-        con.execute("UPDATE links SET dst=? WHERE rowid=?", (dst, lrow["rowid"]))
+    link_updates = [(_resolve_target(lrow["target"], path_map, stem_map), lrow["rowid"]) for lrow in link_rows]
+    if link_updates:
+        con.executemany("UPDATE links SET dst=? WHERE rowid=?", link_updates)
 
 
 def build_or_update_index(
@@ -248,135 +306,177 @@ def build_or_update_index(
     embed: bool = True,
     embedder: Embedder | None = None,
 ) -> dict:
+    """Build or incrementally update the index without holding a SQLite write lock during parsing/embedding."""
     t0 = time.perf_counter()
     con = connect_db(cfg.index_path)
     try:
         ensure_schema(con)
-        if rebuild:
-            con.executescript("DELETE FROM docs; DELETE FROM fts; DELETE FROM links; DELETE FROM vecs;")
 
-        existing = {
-            row["path"]: (row["mtime_ns"], row["size"], row["version"])
-            for row in con.execute("SELECT path, mtime_ns, size, version FROM docs").fetchall()
-        }
+        # 1. Snapshot existing metadata using a non-blocking read (no write lock held yet)
+        if rebuild:
+            snapshot_existing: dict[str, tuple[int, int, str]] = {}
+            snapshot_vecs: dict[str, tuple[str, str]] = {}
+        else:
+            snapshot_existing = {
+                row["path"]: (row["mtime_ns"], row["size"], row["version"])
+                for row in con.execute("SELECT path, mtime_ns, size, version FROM docs").fetchall()
+            }
+            snapshot_vecs = {
+                row["path"]: (row["version"], row["backend"])
+                for row in con.execute("SELECT DISTINCT path, version, backend FROM vecs").fetchall()
+            }
+
+        # 2. Walk, parse, and compute embeddings OUTSIDE any SQLite write transaction
         files = _walk_markdown(cfg)
         seen_paths: set[str] = set()
-        added = 0
-        updated = 0
-        unchanged = 0
-        changed_docs: list[ParsedDoc] = []
+        parsed_changed: list[tuple[ParsedDoc, os.stat_result]] = []
+        stat_only_updates: list[tuple[int, int, str]] = []
+        all_docs_for_embed: dict[str, ParsedDoc] = {}
 
-        con.execute("BEGIN")
         for rel, full, st in files:
             seen_paths.add(rel)
-            prev = existing.get(rel)
             try:
                 text = full.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 continue
             doc = parse_markdown(rel, text)
+            prev = snapshot_existing.get(rel)
             if prev and prev[2] == doc.version:
                 if prev[0] != st.st_mtime_ns or prev[1] != st.st_size:
-                    con.execute("UPDATE docs SET mtime_ns=?, size=? WHERE path=?", (st.st_mtime_ns, st.st_size, rel))
-                unchanged += 1
+                    stat_only_updates.append((st.st_mtime_ns, st.st_size, rel))
+                all_docs_for_embed[rel] = doc
                 continue
-            if prev is None:
-                added += 1
-            else:
-                updated += 1
-            changed_docs.append(doc)
+            parsed_changed.append((doc, st))
+            all_docs_for_embed[rel] = doc
 
-            con.execute(
-                """
-                INSERT INTO docs(path, scope, name, mtime_ns, size, title, description, updated, doc_type,
-                    version, status, as_of, valid_from, superseded_by, successor, provenance, tags, body_start_line)
-                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
-                ON CONFLICT(path) DO UPDATE SET
-                    scope=excluded.scope, name=excluded.name, mtime_ns=excluded.mtime_ns, size=excluded.size,
-                    title=excluded.title, description=excluded.description, updated=excluded.updated,
-                    doc_type=excluded.doc_type, version=excluded.version, status=excluded.status,
-                    as_of=excluded.as_of, valid_from=excluded.valid_from, superseded_by=excluded.superseded_by,
-                    provenance=excluded.provenance, tags=excluded.tags, body_start_line=excluded.body_start_line
-                """,
-                (
-                    doc.rel_path,
-                    doc.scope,
-                    doc.name,
-                    st.st_mtime_ns,
-                    st.st_size,
-                    doc.title,
-                    doc.description,
-                    doc.updated,
-                    doc.doc_type,
-                    doc.version,
-                    doc.status,
-                    doc.as_of,
-                    doc.valid_from,
-                    doc.superseded_by,
-                    doc.provenance,
-                    ",".join(doc.tags),
-                    doc.body_start_line,
-                ),
-            )
-            con.execute("DELETE FROM fts WHERE path=?", (doc.rel_path,))
-            con.execute(
-                "INSERT INTO fts(path, name, title, description, tags, body) VALUES(?, ?, ?, ?, ?, ?)",
-                (doc.rel_path, doc.name, doc.title, doc.description, " ".join(doc.tags), doc.body),
-            )
-            con.execute("DELETE FROM links WHERE src=?", (doc.rel_path,))
-            for target in doc.links:
-                con.execute("INSERT INTO links(src, target, dst) VALUES(?, ?, NULL)", (doc.rel_path, target))
-
-        deleted = 0
-        for old_path in set(existing.keys()) - seen_paths:
-            deleted += 1
-            con.execute("DELETE FROM docs WHERE path=?", (old_path,))
-            con.execute("DELETE FROM fts WHERE path=?", (old_path,))
-            con.execute("DELETE FROM links WHERE src=?", (old_path,))
-            con.execute("DELETE FROM vecs WHERE path=?", (old_path,))
-
-        if added or updated or deleted or rebuild:
-            _resolve_all_links_and_successors(con)
-
-        # Embed changed docs or docs missing vectors
-        embedded_chunks = 0
         backend_name = "none"
+        prepared_vecs: dict[str, tuple[str, list[bytes]]] = {}
+        embedded_chunks = 0
         if embed:
             emb = embedder or get_embedder(cfg.embed_backend, cfg.onnx_model_dir, cfg.socket_path)
             if emb is not None:
                 backend_name = emb.name
-                vec_versions = {
-                    row["path"]: (row["version"], row["backend"])
-                    for row in con.execute("SELECT DISTINCT path, version, backend FROM vecs").fetchall()
-                }
-                to_embed: list[ParsedDoc] = list(changed_docs)
-                changed_set = {d.rel_path for d in changed_docs}
-                for rel, full, _st in files:
+                changed_set = {doc.rel_path for doc, _st in parsed_changed}
+                to_embed: list[ParsedDoc] = [doc for doc, _st in parsed_changed]
+                for rel, doc in all_docs_for_embed.items():
                     if rel in changed_set:
                         continue
-                    vinfo = vec_versions.get(rel)
-                    doc_ver = existing.get(rel, (0, 0, ""))[2]
-                    if vinfo is None or vinfo[0] != doc_ver or vinfo[1] != emb.name:
-                        try:
-                            to_embed.append(parse_markdown(rel, full.read_text(encoding="utf-8", errors="ignore")))
-                        except OSError:
-                            continue
+                    vinfo = snapshot_vecs.get(rel)
+                    if vinfo is None or vinfo[0] != doc.version or vinfo[1] != emb.name:
+                        to_embed.append(doc)
 
-                for doc in to_embed:
-                    chunks = chunk_document(doc)
-                    vectors = emb.embed(chunks)
-                    con.execute("DELETE FROM vecs WHERE path=?", (doc.rel_path,))
-                    for idx, vec in enumerate(vectors):
-                        con.execute(
-                            "INSERT INTO vecs(path, chunk, version, backend, v) VALUES(?, ?, ?, ?, ?)",
-                            (doc.rel_path, idx, doc.version, emb.name, pack_vector(vec)),
-                        )
-                        embedded_chunks += 1
+                if to_embed:
+                    all_chunks: list[str] = []
+                    chunk_slices: list[tuple[ParsedDoc, int, int]] = []
+                    for doc in to_embed:
+                        chunks = chunk_document(doc)
+                        start = len(all_chunks)
+                        all_chunks.extend(chunks)
+                        chunk_slices.append((doc, start, len(all_chunks)))
+                    all_vectors = emb.embed(all_chunks) if all_chunks else []
+                    for doc, start, end in chunk_slices:
+                        packed = [pack_vector(vec) for vec in all_vectors[start:end]]
+                        prepared_vecs[doc.rel_path] = (doc.version, packed)
+                        embedded_chunks += len(packed)
 
-        now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        con.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('last_update', ?)", (now_iso,))
-        con.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('embed_backend', ?)", (backend_name,))
-        con.execute("COMMIT")
+        # 3. Apply all mutations atomically inside BEGIN IMMEDIATE (short write lock, readers never see empty DB)
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            if rebuild:
+                con.execute("DELETE FROM docs")
+                con.execute("DELETE FROM fts")
+                con.execute("DELETE FROM links")
+                con.execute("DELETE FROM vecs")
+                current_existing: dict[str, tuple[int, int, str]] = {}
+            else:
+                current_existing = {
+                    row["path"]: (row["mtime_ns"], row["size"], row["version"])
+                    for row in con.execute("SELECT path, mtime_ns, size, version FROM docs").fetchall()
+                }
+
+            added = 0
+            updated = 0
+            unchanged = len(seen_paths) - len(parsed_changed)
+
+            if stat_only_updates and not rebuild:
+                con.executemany("UPDATE docs SET mtime_ns=?, size=? WHERE path=?", stat_only_updates)
+
+            for doc, st in parsed_changed:
+                if doc.rel_path not in current_existing:
+                    added += 1
+                else:
+                    updated += 1
+                con.execute(
+                    """
+                    INSERT INTO docs(path, scope, name, mtime_ns, size, title, description, updated, doc_type,
+                        version, status, as_of, valid_from, superseded_by, successor, provenance, tags, body_start_line)
+                    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
+                    ON CONFLICT(path) DO UPDATE SET
+                        scope=excluded.scope, name=excluded.name, mtime_ns=excluded.mtime_ns, size=excluded.size,
+                        title=excluded.title, description=excluded.description, updated=excluded.updated,
+                        doc_type=excluded.doc_type, version=excluded.version, status=excluded.status,
+                        as_of=excluded.as_of, valid_from=excluded.valid_from, superseded_by=excluded.superseded_by,
+                        provenance=excluded.provenance, tags=excluded.tags, body_start_line=excluded.body_start_line
+                    """,
+                    (
+                        doc.rel_path,
+                        doc.scope,
+                        doc.name,
+                        st.st_mtime_ns,
+                        st.st_size,
+                        doc.title,
+                        doc.description,
+                        doc.updated,
+                        doc.doc_type,
+                        doc.version,
+                        doc.status,
+                        doc.as_of,
+                        doc.valid_from,
+                        doc.superseded_by,
+                        doc.provenance,
+                        ",".join(doc.tags),
+                        doc.body_start_line,
+                    ),
+                )
+                con.execute("DELETE FROM fts WHERE path=?", (doc.rel_path,))
+                con.execute(
+                    "INSERT INTO fts(path, name, title, description, tags, body) VALUES(?, ?, ?, ?, ?, ?)",
+                    (doc.rel_path, doc.name, doc.title, doc.description, " ".join(doc.tags), doc.body),
+                )
+                con.execute("DELETE FROM links WHERE src=?", (doc.rel_path,))
+                if doc.links:
+                    con.executemany(
+                        "INSERT INTO links(src, target, dst) VALUES(?, ?, NULL)",
+                        [(doc.rel_path, target) for target in doc.links],
+                    )
+
+            deleted = 0
+            for old_path in set(current_existing.keys()) - seen_paths:
+                deleted += 1
+                con.execute("DELETE FROM docs WHERE path=?", (old_path,))
+                con.execute("DELETE FROM fts WHERE path=?", (old_path,))
+                con.execute("DELETE FROM links WHERE src=?", (old_path,))
+                con.execute("DELETE FROM vecs WHERE path=?", (old_path,))
+
+            if added or updated or deleted or rebuild:
+                _resolve_all_links_and_successors(con)
+
+            for rel_path, (doc_version, packed_vecs) in prepared_vecs.items():
+                con.execute("DELETE FROM vecs WHERE path=?", (rel_path,))
+                if packed_vecs:
+                    con.executemany(
+                        "INSERT INTO vecs(path, chunk, version, backend, v) VALUES(?, ?, ?, ?, ?)",
+                        [(rel_path, idx, doc_version, backend_name, blob) for idx, blob in enumerate(packed_vecs)],
+                    )
+
+            now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            con.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('last_update', ?)", (now_iso,))
+            con.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('embed_backend', ?)", (backend_name,))
+            con.execute("COMMIT")
+        except Exception:
+            if con.in_transaction:
+                con.execute("ROLLBACK")
+            raise
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         total_docs = con.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
@@ -420,11 +520,12 @@ def _build_fts_query(raw_query: str) -> tuple[str, list[str]]:
 
 def _find_best_line(root: Path, rel_path: str, body_start_line: int, terms: list[str]) -> tuple[int | None, str]:
     full = root / rel_path
-    if not full.is_file():
+    if full.is_symlink() or not full.is_file():
         return None, ""
     try:
+        full.resolve().relative_to(root.resolve())
         lines = full.read_text(encoding="utf-8", errors="ignore").splitlines()
-    except OSError:
+    except (OSError, ValueError):
         return None, ""
 
     best_score = 0
@@ -476,7 +577,12 @@ def _resolve_live_successor(
     return latest
 
 
-def _index_is_stale(cfg: BrainConfig, con: sqlite3.Connection) -> bool:
+def _index_is_stale(
+    cfg: BrainConfig,
+    con: sqlite3.Connection,
+    *,
+    need_backend: str | None = None,
+) -> bool:
     recorded = {
         row["path"]: (row["mtime_ns"], row["size"])
         for row in con.execute("SELECT path, mtime_ns, size FROM docs").fetchall()
@@ -487,6 +593,13 @@ def _index_is_stale(cfg: BrainConfig, con: sqlite3.Connection) -> bool:
     for rel, _full, st in files:
         prev = recorded.get(rel)
         if prev is None or prev[0] != st.st_mtime_ns or prev[1] != st.st_size:
+            return True
+    if need_backend and recorded:
+        vec_count = con.execute(
+            "SELECT COUNT(DISTINCT path) FROM vecs WHERE backend=?",
+            (need_backend,),
+        ).fetchone()[0]
+        if vec_count < len(recorded):
             return True
     return False
 
@@ -505,22 +618,25 @@ def search_brain(
     include_proposed: bool = False,
 ) -> tuple[list[SearchHit], float]:
     t0 = time.perf_counter()
-    if auto_update:
-        if not cfg.index_path.is_file():
-            build_or_update_index(cfg, rebuild=False, embed=use_vectors, embedder=embedder)
-        else:
-            check_con = connect_db(cfg.index_path)
-            try:
-                ensure_schema(check_con)
-                stale = _index_is_stale(cfg, check_con)
-            finally:
-                check_con.close()
-            if stale:
-                build_or_update_index(cfg, rebuild=False, embed=use_vectors, embedder=embedder)
+    emb: Embedder | None = None
+    if use_vectors:
+        emb = embedder or get_embedder(cfg.embed_backend, cfg.onnx_model_dir, cfg.socket_path)
+
+    if auto_update and not cfg.index_path.is_file():
+        build_or_update_index(cfg, rebuild=False, embed=use_vectors, embedder=emb)
 
     con = connect_db(cfg.index_path)
     try:
         ensure_schema(con)
+        if auto_update:
+            need_backend = emb.name if (use_vectors and emb is not None) else None
+            if _index_is_stale(cfg, con, need_backend=need_backend):
+                try:
+                    build_or_update_index(cfg, rebuild=False, embed=use_vectors, embedder=emb)
+                except sqlite3.OperationalError:
+                    # Another writer holds the index lock; serve from the existing committed snapshot
+                    pass
+
         fts_query, terms = _build_fts_query(query)
         if not fts_query and not query.strip():
             return [], 0.0
@@ -564,27 +680,25 @@ def search_brain(
                 rank_pos += 1
 
         vec_ranks: dict[str, int] = {}
-        if use_vectors:
-            emb = embedder or get_embedder(cfg.embed_backend, cfg.onnx_model_dir, cfg.socket_path)
-            if emb is not None:
-                q_vec = emb.embed([query])[0]
-                best_sim: dict[str, float] = {}
-                for vrow in con.execute("SELECT path, v FROM vecs WHERE backend=?", (emb.name,)):
-                    p = vrow["path"]
-                    d = docs_by_path.get(p)
-                    if not d or not _eligible(d):
-                        continue
-                    sim = dot_similarity(q_vec, unpack_vector(vrow["v"]))
-                    if sim > best_sim.get(p, -1.0):
-                        best_sim[p] = sim
-                min_sim = 0.25 if emb.name.startswith("onnx") else 0.18
-                ranked_vec = sorted(
-                    ((p, s) for p, s in best_sim.items() if s >= min_sim),
-                    key=lambda item: item[1],
-                    reverse=True,
-                )[:60]
-                for idx, (p, _sim) in enumerate(ranked_vec, start=1):
-                    vec_ranks[p] = idx
+        if use_vectors and emb is not None:
+            q_vec = array.array("f", emb.embed([query])[0])
+            best_sim: dict[str, float] = {}
+            for vrow in con.execute("SELECT path, v FROM vecs WHERE backend=?", (emb.name,)):
+                p = vrow["path"]
+                d = docs_by_path.get(p)
+                if not d or not _eligible(d):
+                    continue
+                sim = dot_similarity(q_vec, unpack_vector(vrow["v"]))
+                if sim > best_sim.get(p, -1.0):
+                    best_sim[p] = sim
+            min_sim = 0.25 if emb.name.startswith("onnx") else 0.18
+            ranked_vec = sorted(
+                ((p, s) for p, s in best_sim.items() if s >= min_sim),
+                key=lambda item: item[1],
+                reverse=True,
+            )[:60]
+            for idx, (p, _sim) in enumerate(ranked_vec, start=1):
+                vec_ranks[p] = idx
 
         # Reciprocal Rank Fusion
         rrf_k = 40.0
@@ -663,6 +777,8 @@ def get_links(
     *,
     exclude_prefixes: tuple[str, ...] | None = None,
 ) -> dict:
+    if not cfg.index_path.is_file():
+        build_or_update_index(cfg)
     con = connect_db(cfg.index_path)
     try:
         ensure_schema(con)
@@ -696,32 +812,46 @@ def get_links(
         con.close()
 
 
-def get_graph(cfg: BrainConfig) -> dict:
+def get_graph(cfg: BrainConfig, *, exclude_prefixes: tuple[str, ...] | None = None) -> dict:
     if not cfg.index_path.is_file():
         build_or_update_index(cfg)
     con = connect_db(cfg.index_path)
     try:
         ensure_schema(con)
-        nodes = [
-            {
-                "id": r["path"],
-                "title": r["title"],
-                "scope": r["scope"],
-                "status": r["status"],
-                "updated": r["updated"],
-                "superseded_by": r["successor"],
-                "tags": [t for t in r["tags"].split(",") if t],
-            }
-            for r in con.execute("SELECT path, title, scope, status, updated, successor, tags FROM docs ORDER BY path").fetchall()
-        ]
+        nodes: list[dict] = []
+        included_ids: set[str] = set()
+        for r in con.execute(
+            "SELECT path, title, scope, status, updated, successor, tags FROM docs ORDER BY path"
+        ).fetchall():
+            if _is_excluded(r["path"], exclude_prefixes):
+                continue
+            included_ids.add(r["path"])
+            succ = r["successor"]
+            if succ and _is_excluded(succ, exclude_prefixes):
+                succ = None
+            nodes.append(
+                {
+                    "id": r["path"],
+                    "title": r["title"],
+                    "scope": r["scope"],
+                    "status": r["status"],
+                    "updated": r["updated"],
+                    "superseded_by": succ,
+                    "tags": [t for t in r["tags"].split(",") if t],
+                }
+            )
         edges: list[dict] = []
         seen_edges: set[tuple[str, str, str]] = set()
         for r in con.execute("SELECT src, dst FROM links WHERE dst IS NOT NULL").fetchall():
+            if r["src"] not in included_ids or r["dst"] not in included_ids:
+                continue
             key = (r["src"], r["dst"], "wikilink")
             if key not in seen_edges and r["src"] != r["dst"]:
                 seen_edges.add(key)
                 edges.append({"source": r["src"], "target": r["dst"], "kind": "wikilink"})
         for r in con.execute("SELECT path, successor FROM docs WHERE successor IS NOT NULL").fetchall():
+            if r["path"] not in included_ids or r["successor"] not in included_ids:
+                continue
             key = (r["path"], r["successor"], "supersedes")
             if key not in seen_edges:
                 seen_edges.add(key)
@@ -749,21 +879,20 @@ def lint_brain(cfg: BrainConfig) -> dict:
                 missing_updated.append(r["path"])
             if r["superseded_by"] and not r["successor"]:
                 dangling_supersession.append({"path": r["path"], "superseded_by": r["superseded_by"]})
-            norm_title = re.sub(r"\s+", " ", r["title"].strip().lower())
-            if norm_title:
-                by_title.setdefault(norm_title, []).append(r["path"])
+            key = r["title"].strip().lower()
+            by_title.setdefault(key, []).append(r["path"])
 
-        unresolved_links = [
+        unresolved = [
             {"source": r["src"], "target": r["target"]}
-            for r in con.execute("SELECT src, target FROM links WHERE dst IS NULL").fetchall()
+            for r in con.execute("SELECT src, target FROM links WHERE dst IS NULL ORDER BY src, target").fetchall()
         ]
-        duplicate_topics = [{"title": t, "paths": ps} for t, ps in by_title.items() if len(ps) > 1]
+        duplicates = [{"title": k, "paths": v} for k, v in by_title.items() if len(v) > 1]
         return {
             "missing_status": missing_status,
             "missing_updated": missing_updated,
             "dangling_supersession": dangling_supersession,
-            "unresolved_links": unresolved_links,
-            "duplicate_topics": duplicate_topics,
+            "unresolved_links": unresolved,
+            "duplicate_topics": duplicates,
         }
     finally:
         con.close()
@@ -775,16 +904,17 @@ def index_stats(cfg: BrainConfig) -> dict:
     con = connect_db(cfg.index_path)
     try:
         ensure_schema(con)
-        scopes = {
-            r["scope"]: r["cnt"]
-            for r in con.execute("SELECT scope, COUNT(*) AS cnt FROM docs GROUP BY scope").fetchall()
-        }
-        total_docs = sum(scopes.values())
-        vec_docs = con.execute("SELECT COUNT(DISTINCT path) FROM vecs").fetchone()[0]
-        vec_chunks = con.execute("SELECT COUNT(*) FROM vecs").fetchone()[0]
+        total_docs = con.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
         total_links = con.execute("SELECT COUNT(*) FROM links").fetchone()[0]
         resolved_links = con.execute("SELECT COUNT(*) FROM links WHERE dst IS NOT NULL").fetchone()[0]
-        meta_rows = {r["key"]: r["value"] for r in con.execute("SELECT key, value FROM meta").fetchall()}
+        vec_docs = con.execute("SELECT COUNT(DISTINCT path) FROM vecs").fetchone()[0]
+        vec_chunks = con.execute("SELECT COUNT(*) FROM vecs").fetchone()[0]
+        superseded_docs = con.execute("SELECT COUNT(*) FROM docs WHERE successor IS NOT NULL").fetchone()[0]
+        scopes = {
+            r["scope"]: r["c"]
+            for r in con.execute("SELECT scope, COUNT(*) AS c FROM docs GROUP BY scope ORDER BY scope").fetchall()
+        }
+        meta = {r["key"]: r["value"] for r in con.execute("SELECT key, value FROM meta").fetchall()}
         db_bytes = cfg.index_path.stat().st_size if cfg.index_path.is_file() else 0
         wal_path = Path(str(cfg.index_path) + "-wal")
         wal_bytes = wal_path.stat().st_size if wal_path.is_file() else 0
@@ -793,14 +923,15 @@ def index_stats(cfg: BrainConfig) -> dict:
             "scopes": scopes,
             "vector_docs": vec_docs,
             "vector_chunks": vec_chunks,
-            "vector_coverage": round((vec_docs / total_docs) if total_docs else 1.0, 3),
+            "vector_coverage": round((vec_docs / total_docs), 3) if total_docs else 1.0,
             "links_total": total_links,
             "links_resolved": resolved_links,
-            "links_resolution_rate": round((resolved_links / total_links) if total_links else 1.0, 3),
+            "links_resolution_rate": round((resolved_links / total_links), 3) if total_links else 1.0,
+            "superseded_docs": superseded_docs,
+            "embed_backend": meta.get("embed_backend", "none"),
+            "last_update": meta.get("last_update", ""),
             "db_bytes": db_bytes,
             "wal_bytes": wal_bytes,
-            "last_update": meta_rows.get("last_update", ""),
-            "embed_backend": meta_rows.get("embed_backend", "none"),
             "index_path": str(cfg.index_path),
         }
     finally:

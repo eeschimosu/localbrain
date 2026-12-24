@@ -9,16 +9,16 @@ from .secrets import resolve_gitleaks
 from .sync import sync_status
 
 
-def check_health(cfg: BrainConfig) -> dict:
+def check_health(cfg: BrainConfig, *, scope: str = "full") -> dict:
     warnings: list[str] = []
     failures: list[str] = []
 
     if not cfg.root.is_dir():
         return {
             "verdict": "FAIL",
-            "root": str(cfg.root),
+            "root": "<redacted>" if scope == "thin" else str(cfg.root),
             "warnings": [],
-            "failures": [f"Brain root does not exist: {cfg.root}"],
+            "failures": ["Brain root does not exist"],
         }
 
     stats = index_stats(cfg)
@@ -48,6 +48,24 @@ def check_health(cfg: BrainConfig) -> dict:
         warnings.append("Brain folder is not a git repository (sync disabled)")
 
     verdict = "FAIL" if failures else ("WARN" if warnings else "OK")
+    if scope == "thin":
+        return {
+            "verdict": verdict,
+            "name": cfg.name,
+            "counts": {
+                "total_docs": stats["total_docs"],
+                "vector_coverage": stats["vector_coverage"],
+                "inbox_pending": inbox_pending,
+                "dirty_count": len(git.get("dirty_files", [])),
+                "warning_count": len(warnings),
+                "failure_count": len(failures),
+            },
+            "security": {
+                "gitleaks_installed": bool(gitleaks),
+                "builtin_secret_guard": True,
+            },
+            "embed_daemon_alive": daemon_alive,
+        }
     return {
         "verdict": verdict,
         "root": str(cfg.root),

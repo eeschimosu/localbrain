@@ -17,15 +17,25 @@ const fusedCount = routeSnap?.fused_candidates ?? 4;
 
 const INSTALL = [
   {
-    name: "uvx",
-    cmd: "uvx --from git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine localbrain init ~/brain",
+    name: "uv",
+    cmd: 'uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain',
+    note: "",
   },
-  { name: "nix", cmd: "nix run github:eeschimosu/localbrain -- init ~/brain" },
+  {
+    name: "nix",
+    cmd: "nix profile install github:eeschimosu/localbrain && localbrain init ~/brain",
+    note: "",
+  },
   {
     name: "npx",
     cmd: "git clone https://github.com/eeschimosu/localbrain && cd localbrain && npx ./packages/cli init ~/brain",
+    note: "",
   },
-  { name: "brew", cmd: "brew install --build-from-source packaging/homebrew/localbrain.rb" },
+  {
+    name: "brew (tap coming)",
+    cmd: 'uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain',
+    note: "Homebrew tap launches with tag v0.1.0; use the uv command above today.",
+  },
 ] as const;
 const breakable = (cmd: string) => cmd.replace(/([/#=])(?=\w)/g, "$1<wbr>").replace(/&(?!\w+;)/g, "&amp;");
 
@@ -37,11 +47,11 @@ const newRows = [2, 4, topHitLine].map(
 );
 const [oldStat, newStat] = SUPERSESSION.stat.map((row) => row.split("\t"));
 
-// benchmarks/run_bench.py, SQLite WAL, hashed-256 vectors
+// benchmarks/run_bench.py, SQLite WAL + FTS5 + hashed-256 vectors (math.sumprod)
 const BENCH = [
-  { notes: "100", p50: 7.6, p95: "9.84", bm25: "5.33", build: "104 ms" },
-  { notes: "500", p50: 21.5, p95: "25.27", bm25: "9.00", build: "557 ms" },
-  { notes: "1,000", p50: 33.86, p95: "41.37", bm25: "10.68", build: "1.20 s" },
+  { notes: "100", p50: 4.28, p95: "6.33", bm25: "2.49", build: "66 ms" },
+  { notes: "500", p50: 11.28, p95: "13.62", bm25: "4.60", build: "302 ms" },
+  { notes: "1,000", p50: 22.97, p95: "32.37", bm25: "7.29", build: "741 ms" },
 ];
 
 const faqItems = [
@@ -76,9 +86,9 @@ const jsonLd = {
       downloadUrl: "https://github.com/eeschimosu/localbrain",
       license: "https://opensource.org/licenses/MIT",
       description:
-        "Plain Markdown in your git repo, recalled by Claude Code, Codex, Gemini and T3 Code in 34 ms across 1,000 notes. SQLite FTS5 + ONNX hybrid search, supersession ranking, gitleaks pre-push guard, and MCP server.",
+        "Plain Markdown in your git repo, recalled by Claude Code, Cursor, Codex, Gemini and T3 Code in 23 ms across 1,000 notes. SQLite FTS5 + ONNX hybrid search, supersession ranking, gitleaks pre-push guard, and MCP server.",
       featureList: [
-        "33.86 ms p50 SQLite FTS5 + dense vector Reciprocal Rank Fusion across 1,000 notes",
+        "22.97 ms p50 SQLite FTS5 + dense vector Reciprocal Rank Fusion across 1,000 notes",
         "Multi-hop supersession-aware ranking and --as-of time-travel queries",
         "Conflict-free merge=lines multi-machine git sync",
         "Pre-push gitleaks and built-in secret scanning guard",
@@ -110,7 +120,7 @@ const jsonLd = {
 
 <Layout
   title="LocalBrain: Local-First, Git-Synced AI Memory Appliance"
-  description="Plain Markdown in your git repo, recalled by Claude Code, Codex, Gemini and T3 Code in 34 ms across 1,000 notes. Nothing leaves your machine."
+  description="Plain Markdown in your git repo, recalled by Claude Code, Cursor, Codex, Gemini and T3 Code in 23 ms across 1,000 notes. Nothing leaves your machine."
   canonical={canonicalUrl}
   jsonLd={jsonLd}
 >
@@ -133,6 +143,14 @@ const jsonLd = {
         <button type="button" class="btn btn--ink" id="header-copy-install">Copy install</button>
       </div>
     </div>
+    <nav class="mobile-nav" aria-label="Quick navigation">
+      <div class="container mobile-nav__row">
+        <a href="#workbench" data-scroll-link>Playground</a>
+        <a href="#harnesses" data-scroll-link>Connect</a>
+        <a href="#benchmarks" data-scroll-link>Benchmarks</a>
+        <a href="https://github.com/eeschimosu/localbrain" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </nav>
   </header>
 
   <main id="top">
@@ -143,26 +161,36 @@ const jsonLd = {
             One local brain<br /> for <span class="wl"><span aria-hidden="true">[[</span>every agent<span aria-hidden="true">]]</span></span>
           </h1>
           <p class="hero-sub">
-            Plain Markdown in your own git repo, recalled by Claude Code, Codex, Gemini and T3 Code in 34 ms across
-            1,000 notes. No account and no hosted database.
+            Plain Markdown in your own git repo, recalled by Claude Code, Cursor, Codex, Gemini and T3 Code in 23 ms
+            across 1,000 notes. No account and no hosted database.
           </p>
 
           <div class="install">
             <div class="seg" role="group" aria-label="Install method" id="install-switcher">
               {
                 INSTALL.map((m, i) => (
-                  <button type="button" data-cmd={m.cmd} aria-pressed={i === 0 ? "true" : "false"}>
+                  <button
+                    type="button"
+                    data-cmd={m.cmd}
+                    data-note={m.note}
+                    aria-pressed={i === 0 ? "true" : "false"}
+                  >
                     {m.name}
                   </button>
                 ))
               }
             </div>
             <div class="install-bar">
-              <code class="install-cmd">
+              <code class="install-cmd" id="install-cmd-wrap">
                 <span class="install-prompt" aria-hidden="true">$</span><span id="install-text" set:html={breakable(INSTALL[0].cmd)} />
               </code>
               <button type="button" class="btn" id="copy-install">Copy</button>
             </div>
+            <p class="install-note" id="install-note" hidden></p>
+            <p class="install-next">
+              Then connect your agents: <code>localbrain --root ~/brain connect --harness all --apply</code>
+            </p>
+            <span class="sr-only" id="copy-status" aria-live="polite"></span>
           </div>
         </div>
 
@@ -196,7 +224,7 @@ const jsonLd = {
 
     <section id="workbench" aria-labelledby="workbench-title">
       <div class="container">
-        <h2 class="sr-only" id="workbench-title">Playground: search the sample vault</h2>
+        <h2 class="wb-heading" id="workbench-title">Try it: search a sample vault</h2>
         <div class="workbench">
           <div class="wb-bar">
             <div class="wb-search">
@@ -225,6 +253,7 @@ const jsonLd = {
           </div>
 
           <div class="wb-meta" id="preset-bar">
+            <span class="wb-preset-label">Try:</span>
             <button type="button" class="wb-preset" data-q="hosted vector database">hosted vector database</button>
             <button type="button" class="wb-preset" data-q="gitleaks secret">gitleaks secret</button>
             <button type="button" class="wb-preset" data-q="merge-lines sync">merge-lines sync</button>
@@ -247,7 +276,7 @@ const jsonLd = {
                 class="wb-svg"
                 id="demo-graph"
                 viewBox="0 0 360 350"
-                role="img"
+                role="group"
                 aria-label="Graph of the sample vault: notes joined by wikilinks, with adr-001 superseded by adr-002"
               ></svg>
               <pre class="wb-mcp-trace" id="demo-mcp" hidden></pre>
@@ -491,6 +520,7 @@ const jsonLd = {
                 <button type="button" data-sim="secret" aria-pressed="false">Secret found</button>
                 <button type="button" data-sim="failover" aria-pressed="false">Offline</button>
               </div>
+              <span class="term__note">Illustrative output</span>
             </div>
             <pre class="term__out" id="sync-output"></pre>
           </div>
@@ -503,13 +533,14 @@ const jsonLd = {
         <div class="band-head">
           <h2 class="h2">The memory sits outside every model</h2>
           <p>
-            Switch from Claude Code to Codex halfway through a task and the new agent reads the same notes. One command
-            writes the MCP config for each of them.
+            Switch from Claude Code to Cursor or Codex halfway through a task and the new agent reads the same notes.
+            One command writes the config for Claude Code, Cursor, Gemini and T3 Code, and prints the TOML block for
+            Codex.
           </p>
         </div>
 
         <ol class="flow">
-          <li><strong>your agents</strong>Claude Code, Codex, Gemini and T3 Code</li>
+          <li><strong>your agents</strong>Claude Code, Cursor, Codex, Gemini and T3 Code</li>
           <li><strong>localbrain-mcp</strong>Reads stay inside the vault. Agent writes wait in inbox/.</li>
           <li><strong>index</strong>SQLite FTS5 and vectors in ~/.cache. Delete it and it rebuilds.</li>
           <li><strong>~/brain</strong>Your Markdown in git. The only copy that counts.</li>
@@ -535,10 +566,12 @@ const jsonLd = {
             <div class="term__head">
               <div class="seg" role="group" aria-label="Agent" id="harness-switcher">
                 <button type="button" data-harness="claude" aria-pressed="true">Claude Code</button>
+                <button type="button" data-harness="cursor" aria-pressed="false">Cursor</button>
                 <button type="button" data-harness="codex" aria-pressed="false">Codex</button>
                 <button type="button" data-harness="gemini" aria-pressed="false">Gemini</button>
                 <button type="button" data-harness="t3" aria-pressed="false">T3 Code</button>
               </div>
+              <button type="button" class="term__copy" id="copy-harness-config">Copy config</button>
             </div>
             <pre class="term__out" id="harness-output"></pre>
           </div>
@@ -652,6 +685,7 @@ const jsonLd = {
     <div class="container footer-row">
       <span>LocalBrain. MIT open core. Plain Markdown in git.</span>
       <div class="footer-links">
+        <a href="https://github.com/eeschimosu/localbrain" target="_blank" rel="noreferrer">GitHub</a>
         <a href="/privacy">Privacy</a>
         <a href="/llms.txt">llms.txt</a>
         <a href="/openapi.json">OpenAPI 3.1</a>
@@ -697,6 +731,8 @@ const jsonLd = {
     const copyCoreCta = document.getElementById("copy-core-cta");
     const installSwitcher = document.getElementById("install-switcher");
 
+    const installNote = document.getElementById("install-note");
+    const copyStatus = document.getElementById("copy-status");
     installSwitcher?.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest("button[data-cmd]") as HTMLButtonElement | null;
       if (!btn || !installText) return;
@@ -707,25 +743,55 @@ const jsonLd = {
       for (const part of (btn.dataset.cmd ?? "").split(/(?<=[/#=])(?=\w)/)) {
         installText.append(part, document.createElement("wbr"));
       }
+      if (installNote) {
+        const note = btn.dataset.note ?? "";
+        installNote.textContent = note;
+        installNote.hidden = !note;
+      }
     });
 
-    async function copyText(button: HTMLElement | null, text: string, idleLabel: string) {
+    async function copyText(
+      button: HTMLElement | null,
+      text: string,
+      idleLabel: string,
+      selectFallbackEl?: HTMLElement | null,
+    ) {
       if (!button) return;
       try {
         await navigator.clipboard.writeText(text);
         button.textContent = "Copied";
+        if (copyStatus) copyStatus.textContent = "Copied to clipboard.";
         window.setTimeout(() => {
           button.textContent = idleLabel;
         }, 1600);
       } catch {
-        button.textContent = "Ready";
+        if (selectFallbackEl) {
+          const sel = window.getSelection();
+          const rangeObj = document.createRange();
+          rangeObj.selectNodeContents(selectFallbackEl);
+          sel?.removeAllRanges();
+          sel?.addRange(rangeObj);
+        }
+        button.textContent = "Press Ctrl/Cmd+C";
+        if (copyStatus) copyStatus.textContent = "Clipboard unavailable. Command selected; press Ctrl or Command C.";
+        window.setTimeout(() => {
+          button.textContent = idleLabel;
+        }, 2400);
       }
     }
 
-    const currentInstallCmd = () => installText?.textContent?.trim() ?? "uvx localbrain init ~/brain";
-    copyBtn?.addEventListener("click", () => void copyText(copyBtn, currentInstallCmd(), "Copy"));
-    headerCopyBtn?.addEventListener("click", () => void copyText(headerCopyBtn, currentInstallCmd(), "Copy install"));
-    copyCoreCta?.addEventListener("click", () => void copyText(copyCoreCta, currentInstallCmd(), "Copy install command"));
+    const currentInstallCmd = () =>
+      installText?.textContent?.trim() ??
+      'uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain';
+    copyBtn?.addEventListener("click", () => void copyText(copyBtn, currentInstallCmd(), "Copy", installText));
+    headerCopyBtn?.addEventListener(
+      "click",
+      () => void copyText(headerCopyBtn, currentInstallCmd(), "Copy install", installText),
+    );
+    copyCoreCta?.addEventListener(
+      "click",
+      () => void copyText(copyCoreCta, currentInstallCmd(), "Copy install command", installText),
+    );
 
     // Signature Scrolltide Stage (#route, 400svh)
     const routeStage = document.getElementById("route");
@@ -805,7 +871,8 @@ const jsonLd = {
         }
       }
 
-      drive(routeStage, (p) => {
+      drive(routeStage, (rawP) => {
+        const p = reducedMotion ? 1 : rawP;
         const tArrive = reducedMotion ? 1 : range(p, ...BEATS.arrive);
         const tReq = easeOutCubic(range(p, ...BEATS.request));
         const tArms = easeOutCubic(range(p, ...BEATS.arms));
@@ -1016,7 +1083,7 @@ const jsonLd = {
         if (isSelected) cls.push("is-selected");
         else if (isHit) cls.push("is-hit");
         parts.push(
-          `<g class="${cls.join(" ")}" data-node="${doc.path}" transform="translate(${x},${y})"><circle r="${
+          `<g class="${cls.join(" ")}" data-node="${doc.path}" role="button" tabindex="0" aria-label="Open ${doc.title}" transform="translate(${x},${y})"><circle r="${
             isSelected ? 9 : 7
           }" /><text y="27">${label}</text>${
             doc.supersededBy && !asOf ? '<path class="g-strike" d="M-28 23 L28 23" />' : ""
@@ -1058,6 +1125,10 @@ const jsonLd = {
     // The open note: the real file, with line numbers and the matched line marked
     function renderNote(hits: NormalizedHit[]) {
       if (!inspectorEl) return;
+      if (!selectedPath) {
+        inspectorEl.innerHTML = `<div class="sheet__file"><span>No matching note</span></div><p class="wb-empty">No note matches that query. Pick a preset or click a node in the graph.</p>`;
+        return;
+      }
       const text = VAULT_NOTES[selectedPath];
       if (!text) return;
       const lines = text.trimEnd().split("\n");
@@ -1120,9 +1191,9 @@ const jsonLd = {
       renderNote(res.hits);
     }
 
-    // A new search opens its best hit; clicking a hit or a node keeps the reader's own choice
+    // A new search opens its best hit (or clears the note pane when there are zero hits)
     function runSearch() {
-      selectedPath = executePlaygroundQuery(queryInput?.value ?? "").hits[0]?.path ?? selectedPath;
+      selectedPath = executePlaygroundQuery(queryInput?.value ?? "").hits[0]?.path ?? "";
       renderWorkbench();
     }
 
@@ -1166,6 +1237,14 @@ const jsonLd = {
     graphSvg?.addEventListener("click", (e) => {
       const node = (e.target as Element).closest("g[data-node]") as SVGGElement | null;
       if (!node?.dataset.node) return;
+      selectedPath = node.dataset.node;
+      renderWorkbench();
+    });
+    graphSvg?.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const node = (e.target as Element).closest("g[data-node]") as SVGGElement | null;
+      if (!node?.dataset.node) return;
+      e.preventDefault();
       selectedPath = node.dataset.node;
       renderWorkbench();
     });
@@ -1313,54 +1392,111 @@ const jsonLd = {
     });
     setSyncSim("merge");
 
-    // Multi-harness connect panel
+    // Multi-harness connect panel (display + raw config for Copy button)
+    const harnessRawConfigs: Record<string, string> = {
+      claude: `{
+  "mcpServers": {
+    "localbrain": {
+      "type": "stdio",
+      "command": "localbrain-mcp",
+      "args": [],
+      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
+    }
+  }
+}`,
+      cursor: `{
+  "mcpServers": {
+    "localbrain": {
+      "command": "localbrain-mcp",
+      "args": [],
+      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
+    }
+  }
+}`,
+      codex: `[mcp_servers.localbrain]
+command = "localbrain-mcp"
+args = []
+env = { LOCALBRAIN_ROOT = "/path/to/your/brain" }`,
+      gemini: `{
+  "mcpServers": {
+    "localbrain": {
+      "command": "localbrain-mcp",
+      "args": [],
+      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
+    }
+  }
+}`,
+      t3: `{
+  "mcpServers": {
+    "localbrain": {
+      "transport": "stdio",
+      "command": "localbrain-mcp",
+      "args": [],
+      "env": { "LOCALBRAIN_ROOT": "/path/to/your/brain" }
+    }
+  }
+}`,
+    };
     const harnessSnippets: Record<string, string> = {
-      claude: `$ localbrain connect --harness claude --apply
-<span class="t-muted"># ~/.claude.json</span>
+      claude: `$ localbrain --root ~/brain connect --harness claude --apply
+<span class="t-muted"># Writes ~/.claude.json (with .bak backup)</span>
 {
   "mcpServers": {
     "localbrain": {
       "type": "stdio",
       "command": "localbrain-mcp",
+      "args": [],
       "env": { "LOCALBRAIN_ROOT": "~/brain" }
     }
   }
-}
-<span class="t-ok">✓ Tools: search, get, links, recent, where, task_lease, propose, health</span>`,
-      codex: `$ localbrain connect --harness codex
-<span class="t-muted"># ~/.codex/config.toml</span>
-[mcp_servers.localbrain]
-command = "localbrain-mcp"
-args = []
-env = { LOCALBRAIN_ROOT = "~/brain" }
-<span class="t-ok">✓ Shares identical SQLite FTS5 + vector index and inbox/ guard</span>`,
-      gemini: `$ localbrain connect --harness gemini --apply
-<span class="t-muted"># ~/.gemini/settings.json</span>
+}`,
+      cursor: `$ localbrain --root ~/brain connect --harness cursor --apply
+<span class="t-muted"># Writes ~/.cursor/mcp.json (with .bak backup)</span>
 {
   "mcpServers": {
     "localbrain": {
       "command": "localbrain-mcp",
+      "args": [],
       "env": { "LOCALBRAIN_ROOT": "~/brain" }
     }
   }
-}
-<span class="t-ok">✓ Compact pointer-first recall keeps prompt windows lean</span>`,
-      t3: `$ localbrain connect --harness t3 --apply
-<span class="t-muted"># ~/.t3/mcp.json</span>
+}`,
+      codex: `$ localbrain --root ~/brain connect --harness codex
+<span class="t-muted"># Paste into ~/.codex/config.toml</span>
+[mcp_servers.localbrain]
+command = "localbrain-mcp"
+args = []
+env = { LOCALBRAIN_ROOT = "~/brain" }`,
+      gemini: `$ localbrain --root ~/brain connect --harness gemini --apply
+<span class="t-muted"># Writes ~/.gemini/settings.json (with .bak backup)</span>
+{
+  "mcpServers": {
+    "localbrain": {
+      "command": "localbrain-mcp",
+      "args": [],
+      "env": { "LOCALBRAIN_ROOT": "~/brain" }
+    }
+  }
+}`,
+      t3: `$ localbrain --root ~/brain connect --harness t3 --apply
+<span class="t-muted"># Writes ~/.t3/mcp.json (with .bak backup)</span>
 {
   "mcpServers": {
     "localbrain": {
       "transport": "stdio",
       "command": "localbrain-mcp",
+      "args": [],
       "env": { "LOCALBRAIN_ROOT": "~/brain" }
     }
   }
-}
-<span class="t-ok">✓ Atomic task leases coordinate parallel worktrees</span>`,
+}`,
     };
     const harnessSwitcher = document.getElementById("harness-switcher");
     const harnessOutput = document.getElementById("harness-output");
+    const copyHarnessBtn = document.getElementById("copy-harness-config");
+    let activeHarness = "claude";
     function setHarness(key: string) {
+      activeHarness = key;
       if (harnessOutput) harnessOutput.innerHTML = harnessSnippets[key] ?? "";
     }
     harnessSwitcher?.addEventListener("click", (e) => {
@@ -1369,6 +1505,9 @@ env = { LOCALBRAIN_ROOT = "~/brain" }
       harnessSwitcher.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
       btn.setAttribute("aria-pressed", "true");
       setHarness(btn.dataset.harness);
+    });
+    copyHarnessBtn?.addEventListener("click", () => {
+      void copyText(copyHarnessBtn, harnessRawConfigs[activeHarness] ?? "", "Copy config", harnessOutput);
     });
     setHarness("claude");
   </script>

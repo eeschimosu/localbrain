@@ -15,4 +15,5 @@ description = "Allow synthetic test fixtures explicitly marked in test files"
 paths = [
   '''packages/engine/tests/test_sync_and_secrets\.py''',
   '''packages/engine/tests/test_mcp_and_security\.py''',
+  '''packages/engine/tests/test_audit_regressions\.py''',
 ]

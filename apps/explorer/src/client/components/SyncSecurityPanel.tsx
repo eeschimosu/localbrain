@@ -6,10 +6,11 @@ interface Props {
   health: HealthReport | null;
   tasks: TaskItem[];
   inbox: Array<{ name: string; path: string }>;
+  loadError?: string | null;
   onProposalCreated: () => void;
 }
 
-export function SyncSecurityPanel({ health, tasks, inbox, onProposalCreated }: Props) {
+export function SyncSecurityPanel({ health, tasks, inbox, loadError, onProposalCreated }: Props) {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("decision");
   const [body, setBody] = useState("");
@@ -40,7 +41,7 @@ export function SyncSecurityPanel({ health, tasks, inbox, onProposalCreated }: P
     <div className="panel-container">
       <div className="panel-header">
         <h1>Sync, task leases, and inbox proposals</h1>
-        <span className="mono" style={{ color: "var(--ink-muted)", fontSize: "var(--text-sm)" }}>
+        <span className="mono muted-copy small-copy">
           branch: {health?.git.branch ?? "none"} · gitleaks:{" "}
           {health?.security.gitleaks_installed ? "installed" : "builtin-only"}
         </span>
@@ -49,36 +50,41 @@ export function SyncSecurityPanel({ health, tasks, inbox, onProposalCreated }: P
       <div className="split-grid">
         <section className="section-block">
           <h2>Propose note to inbox (secret-scanned)</h2>
-          <p style={{ color: "var(--ink-muted)", fontSize: "var(--text-sm)", marginTop: 0 }}>
+          <p className="muted-copy small-copy" style={{ marginTop: 0 }}>
             Agent and companion writes land in inbox/ and pass both built-in regex and gitleaks
             scanning. Try pasting a synthetic token to verify rejection.
           </p>
           <form className="form-stack" onSubmit={handleSubmit}>
-            <input
-              type="text"
-              placeholder="Note title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-            <select
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-              aria-label="Proposal kind"
-            >
-              <option value="decision">Decision</option>
-              <option value="fact">Fact</option>
-              <option value="correction">Correction</option>
-              <option value="preference">Preference</option>
-              <option value="note">Note</option>
-            </select>
-            <textarea
-              rows={4}
-              placeholder="Markdown body (use op:// references, never raw credentials)"
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              required
-            />
+            <label className="field-label">
+              <span>Title</span>
+              <input
+                type="text"
+                placeholder="Note title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </label>
+            <label className="field-label">
+              <span>Kind</span>
+              <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="decision">Decision</option>
+                <option value="fact">Fact</option>
+                <option value="correction">Correction</option>
+                <option value="preference">Preference</option>
+                <option value="note">Note</option>
+              </select>
+            </label>
+            <label className="field-label">
+              <span>Body</span>
+              <textarea
+                rows={4}
+                placeholder="Markdown body (use op:// references, never raw credentials)"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                required
+              />
+            </label>
             <button type="submit" className="primary-btn" disabled={submitting}>
               {submitting ? "Scanning..." : "Scan and propose"}
             </button>
@@ -92,8 +98,12 @@ export function SyncSecurityPanel({ health, tasks, inbox, onProposalCreated }: P
 
         <section className="section-block">
           <h2>Pending inbox queue ({inbox.length})</h2>
-          {inbox.length === 0 ? (
-            <p style={{ color: "var(--ink-muted)", fontSize: "var(--text-sm)" }}>Inbox is clear.</p>
+          {loadError ? (
+            <p className="feedback-err" role="alert">
+              Unable to load inbox: {loadError}
+            </p>
+          ) : inbox.length === 0 ? (
+            <p className="muted-copy small-copy">Inbox is clear.</p>
           ) : (
             <table className="data-table">
               <thead>

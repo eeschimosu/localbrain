@@ -10,7 +10,7 @@ interface Props {
 const SCOPE_COLOR: Record<string, string> = {
   wiki: "#F5F4EF",
   memory: "#38BDF8",
-  tasks: "#E8471E",
+  tasks: "#34D399",
   gaps: "#F59E0B",
 };
 
@@ -41,8 +41,31 @@ export function GraphCanvas({ graph, selectedPath, onSelect }: Props) {
     <div className="panel-container">
       <div className="panel-header">
         <h1>Wikilink and supersession graph</h1>
-        <span className="mono" style={{ color: "var(--ink-muted)", fontSize: "var(--text-sm)" }}>
-          {graph.nodes.length} notes · {graph.edges.length} edges (click any node to open)
+        <span className="mono muted-copy small-copy">
+          {graph.nodes.length} notes · {graph.edges.length} edges (click or press Enter on any node)
+        </span>
+      </div>
+
+      <div className="graph-legend" aria-label="Graph legend">
+        <span>
+          <i className="legend-dot" style={{ background: SCOPE_COLOR.wiki }} />
+          Wiki
+        </span>
+        <span>
+          <i className="legend-dot" style={{ background: SCOPE_COLOR.memory }} />
+          Memory
+        </span>
+        <span>
+          <i className="legend-dot" style={{ background: SCOPE_COLOR.tasks }} />
+          Tasks
+        </span>
+        <span>
+          <i className="legend-dot" style={{ background: "#E8471E" }} />
+          Selected / Supersedes
+        </span>
+        <span>
+          <i className="legend-dot" style={{ background: "#647084" }} />
+          Superseded
         </span>
       </div>
 
@@ -50,7 +73,7 @@ export function GraphCanvas({ graph, selectedPath, onSelect }: Props) {
         <svg
           className="graph-svg"
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          role="img"
+          role="group"
           aria-label="Interactive LocalBrain knowledge graph"
         >
           <defs>
@@ -79,7 +102,7 @@ export function GraphCanvas({ graph, selectedPath, onSelect }: Props) {
                 y1={from.y}
                 x2={to.x}
                 y2={to.y}
-                stroke={isSup ? "#E8471E" : "#384152"}
+                stroke={isSup ? "#E8471E" : "#4A5568"}
                 strokeWidth={isSup ? 2.2 : 1.3}
                 strokeDasharray={isSup ? "6 4" : undefined}
                 markerEnd={isSup ? "url(#arrow-sup)" : undefined}
@@ -99,9 +122,18 @@ export function GraphCanvas({ graph, selectedPath, onSelect }: Props) {
             return (
               <g
                 key={node.id}
+                className="graph-node"
                 transform={`translate(${pos.x}, ${pos.y})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`Open ${node.title} (${node.scope}${node.superseded_by ? ", superseded" : ""})`}
                 onClick={() => onSelect(node.id)}
-                style={{ cursor: "pointer" }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelect(node.id);
+                  }
+                }}
               >
                 <circle
                   r={isSelected ? 11 : 8}
@@ -112,8 +144,8 @@ export function GraphCanvas({ graph, selectedPath, onSelect }: Props) {
                 <text
                   y={labelY}
                   textAnchor="middle"
-                  fill={isSelected ? "#FFFFFF" : "#C5CBD8"}
-                  fontSize="11.5"
+                  fill={isSelected ? "#FFFFFF" : "#D5DBE6"}
+                  fontSize="12"
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {shortLabel}

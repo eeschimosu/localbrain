@@ -21,8 +21,8 @@ Zero external Python dependencies required (Python 3.12+ standard library only).
 ### 1. Install & initialize a vault
 
 ```bash
-# Option A: uvx (zero install)
-uvx --from git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine localbrain init ~/brain
+# Option A: uv tool (installs `localbrain` and `localbrain-mcp` onto PATH)
+uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain
 
 # Option B: pip / editable install from clone
 git clone https://github.com/eeschimosu/localbrain
@@ -32,8 +32,8 @@ pip install ./packages/engine
 # pip install "./packages/engine[embeddings]"
 localbrain init ~/brain
 
-# Option C: Nix flake
-nix run github:eeschimosu/localbrain -- init ~/brain
+# Option C: Nix profile
+nix profile install github:eeschimosu/localbrain && localbrain init ~/brain
 ```
 
 ### 2. Search, time-travel, and verify health
@@ -115,9 +115,9 @@ Measured locally with `pnpm bench` ([`benchmarks/run_bench.py`](benchmarks/run_b
 
 | Corpus Size | Hybrid p50 | Hybrid p95 | BM25-only p50 | Full Index Build | `< 50 ms` Gate |
 |---|---:|---:|---:|---:|---|
-| 100 notes | **4.29 ms** | 4.69 ms | 1.89 ms | 91.6 ms | PASS |
-| 500 notes | **15.84 ms** | 18.59 ms | 4.27 ms | 509 ms | PASS |
-| 1,000 notes | **29.88 ms** | 38.99 ms | 7.22 ms | 1.10 s | PASS |
+| 100 notes | **4.28 ms** | 6.33 ms | 2.49 ms | 65.6 ms | PASS |
+| 500 notes | **11.28 ms** | 13.62 ms | 4.60 ms | 302 ms | PASS |
+| 1,000 notes | **22.97 ms** | 32.37 ms | 7.29 ms | 741 ms | PASS |
 
 Reproduce on your own hardware:
 
@@ -133,7 +133,7 @@ PYTHONPATH=packages/engine/src python3 benchmarks/run_bench.py
 - **Supersession & `--as-of` time-travel:** Notes declare `superseded_by: "[[adr-002]]"` and `valid_from: YYYY-MM-DD`. Multi-hop chains (`A -> B -> C`) resolve cleanly with cycle guards, promoting the active decision automatically while preserving historical recall.
 - **Conflict-free multi-machine git sync:** A custom `merge=lines` 3-way git driver deletes lines either machine removed (fixing the line-resurrection bug of `merge=union`) while keeping additions from both hosts. Unresolvable prose conflicts write a `.conflict-<host>-<timestamp>` sidecar instead of corrupting Markdown with `<<<<<<<` markers.
 - **Defense-in-depth security:** Symlink-confined reads (`confine_path`), prompt-injection data-boundary notices, `inbox/` quarantine (unindexed until human promotion), `--scope thin` directory isolation, atomic multi-agent task leases, and built-in secret rules + `gitleaks` (which also rejects `gitleaks:allow` bypass markers).
-- **Local Web Memory Explorer:** Optional Hono 4 + React 19 UI (`apps/explorer`) bound to `127.0.0.1` for live search, wikilink graph inspection, and vault health checks.
+- **Local Web Memory Explorer:** Optional Hono 4 + React 19 UI (`apps/explorer`) bound to `127.0.0.1:4317` for live search, wikilink graph inspection, and vault health checks. Launch locally with `LOCALBRAIN_ROOT=~/brain pnpm --filter @localbrain/explorer dev:api`.
 
 ---
 

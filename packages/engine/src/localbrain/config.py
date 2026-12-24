@@ -6,8 +6,16 @@ import fnmatch
 import hashlib
 import os
 import tomllib
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _strip_rel_prefix(raw: str) -> str:
+    norm = raw.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.lstrip("/")
 
 DEFAULT_SKIP_PATTERNS = (
     ".git/**",
@@ -45,8 +53,10 @@ class BrainConfig:
     gitleaks_bin: str | None = None
 
     def should_skip(self, rel_path: str) -> bool:
-        norm = rel_path.replace("\\", "/").lstrip("./")
-        parts = norm.split("/")
+        norm = _strip_rel_prefix(rel_path)
+        parts = [p for p in norm.split("/") if p]
+        if any(part.startswith(".") and part not in (".", "..") for part in parts):
+            return True
         for pat in self.skip_patterns:
             if fnmatch.fnmatch(norm, pat):
                 return True
@@ -54,8 +64,6 @@ class BrainConfig:
                 prefix = pat[:-3].rstrip("/")
                 if norm == prefix or norm.startswith(prefix + "/"):
                     return True
-            if any(part.startswith(".") and part not in (".", "..") for part in parts):
-                return True
         return False
 
 
@@ -138,7 +146,11 @@ def load_config(root: str | Path | None = None) -> BrainConfig:
                 )
             )
 
-    hidden = tuple(str(x) for x in mcp_sec.get("hidden_thin_dirs", ("private", "raw", "ledger")))
+    hidden = tuple(
+        unicodedata.normalize("NFC", str(x).strip().strip("/")).casefold()
+        for x in mcp_sec.get("hidden_thin_dirs", ("private", "raw", "ledger"))
+        if str(x).strip().strip("/")
+    )
 
     return BrainConfig(
         root=brain_root,

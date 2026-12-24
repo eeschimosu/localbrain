@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import array
+import functools
 import hashlib
 import json
 import math
@@ -22,7 +23,9 @@ class Embedder(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
-def pack_vector(vec: list[float]) -> bytes:
+def pack_vector(vec: list[float] | array.array[float]) -> bytes:
+    if isinstance(vec, array.array) and vec.typecode == "f":
+        return vec.tobytes()
     arr = array.array("f", vec)
     return arr.tobytes()
 
@@ -36,10 +39,15 @@ def unpack_vector(blob: bytes) -> array.array[float]:
 def dot_similarity(a: list[float] | array.array[float], b: list[float] | array.array[float]) -> float:
     if len(a) != len(b):
         return 0.0
-    total = 0.0
-    for x, y in zip(a, b):
-        total += x * y
-    return total
+    return float(math.sumprod(a, b))
+
+
+@functools.lru_cache(maxsize=16384)
+def _feature_bucket_sign(feat: str, dim: int) -> tuple[int, float]:
+    digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=4).digest()
+    bucket = int.from_bytes(digest[:2], "little") % dim
+    sign = 1.0 if (digest[2] & 1) else -1.0
+    return bucket, sign
 
 
 class HashedDenseEmbedder:
@@ -53,27 +61,29 @@ class HashedDenseEmbedder:
     dim = 256
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        dim = self.dim
+        bucket_sign = _feature_bucket_sign
         out: list[list[float]] = []
         for text in texts:
-            vec = [0.0] * self.dim
+            vec = [0.0] * dim
             tokens = TOKEN_RE.findall(text.lower())
-            features: list[tuple[str, float]] = []
+            n_tokens = len(tokens)
             for idx, tok in enumerate(tokens):
-                features.append((f"w:{tok}", 2.0))
-                if len(tok) >= 4:
-                    features.append((f"p:{tok[:4]}", 1.2))
-                for i in range(max(0, len(tok) - 2)):
-                    features.append((f"c:{tok[i : i + 3]}", 0.45))
-                if idx + 1 < len(tokens):
-                    features.append((f"b:{tok}_{tokens[idx + 1]}", 1.5))
+                b, s = bucket_sign(f"w:{tok}", dim)
+                vec[b] += s * 2.0
+                tlen = len(tok)
+                if tlen >= 4:
+                    b, s = bucket_sign(f"p:{tok[:4]}", dim)
+                    vec[b] += s * 1.2
+                if tlen >= 3:
+                    for i in range(tlen - 2):
+                        b, s = bucket_sign(f"c:{tok[i : i + 3]}", dim)
+                        vec[b] += s * 0.45
+                if idx + 1 < n_tokens:
+                    b, s = bucket_sign(f"b:{tok}_{tokens[idx + 1]}", dim)
+                    vec[b] += s * 1.5
 
-            for feat, weight in features:
-                digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=4).digest()
-                bucket = int.from_bytes(digest[:2], "little") % self.dim
-                sign = 1.0 if (digest[2] & 1) else -1.0
-                vec[bucket] += sign * weight
-
-            norm = math.sqrt(sum(v * v for v in vec))
+            norm = math.sqrt(math.sumprod(vec, vec))
             if norm > 0.0:
                 inv = 1.0 / norm
                 vec = [v * inv for v in vec]
@@ -109,6 +119,8 @@ class OnnxEmbedder:
         self._input_names = {i.name for i in self._session.get_inputs()}
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
         np = self._np
         encs = self._tokenizer.encode_batch(texts)
         input_ids = np.array([e.ids for e in encs], dtype=np.int64)
@@ -146,7 +158,7 @@ class SocketEmbedClient:
                 self.name = str(resp.get("backend", self.name))
                 self.dim = int(resp.get("dim", self.dim))
                 return bool(resp.get("ok"))
-        except OSError:
+        except (OSError, ValueError, TypeError):
             return False
 
     def embed(self, texts: list[str]) -> list[list[float]]:
@@ -197,23 +209,27 @@ def serve_embed_daemon(socket_path: Path, backend: str = "auto", onnx_model_dir:
         while True:
             conn, _ = srv.accept()
             with conn:
-                raw = b""
-                while b"\n" not in raw:
-                    part = conn.recv(65536)
-                    if not part:
-                        break
-                    raw += part
-                if not raw:
-                    continue
+                conn.settimeout(5.0)
                 try:
-                    req = json.loads(raw.decode("utf-8"))
-                    op = req.get("op")
-                    if op == "ping":
-                        res = {"ok": True, "backend": embedder.name, "dim": embedder.dim}
-                    elif op == "embed":
-                        res = {"ok": True, "vectors": embedder.embed(list(req.get("texts", [])))}
-                    else:
-                        res = {"ok": False, "error": f"unknown op: {op}"}
-                except Exception as exc:
-                    res = {"ok": False, "error": str(exc)}
-                conn.sendall(json.dumps(res).encode("utf-8") + b"\n")
+                    raw = b""
+                    while b"\n" not in raw and len(raw) < 4 * 1024 * 1024:
+                        part = conn.recv(65536)
+                        if not part:
+                            break
+                        raw += part
+                    if not raw:
+                        continue
+                    try:
+                        req = json.loads(raw.decode("utf-8"))
+                        op = req.get("op") if isinstance(req, dict) else None
+                        if op == "ping":
+                            res = {"ok": True, "backend": embedder.name, "dim": embedder.dim}
+                        elif op == "embed":
+                            res = {"ok": True, "vectors": embedder.embed(list(req.get("texts", [])))}
+                        else:
+                            res = {"ok": False, "error": f"unknown op: {op}"}
+                    except Exception as exc:
+                        res = {"ok": False, "error": str(exc)}
+                    conn.sendall(json.dumps(res).encode("utf-8") + b"\n")
+                except OSError:
+                    continue

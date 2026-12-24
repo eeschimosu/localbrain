@@ -1,13 +1,13 @@
 # LocalBrain
 
-> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Codex, Gemini, and T3 Code in under 15 ms locally with mandatory gitleaks secret scanning and zero cloud lock-in.
+> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Cursor, Codex, Gemini, and T3 Code in 23 ms p50 across 1,000 notes (4.3 ms across 100 notes) with mandatory gitleaks secret scanning and zero cloud lock-in.
 
 ## Quick Start (Local CLI)
 
-- Install and initialize a local vault: `npx localbrain init ~/brain` (also `brew install localbrain`, `nix run github:localbrain/localbrain`, `uvx localbrain`)
+- Install and initialize a local vault: `uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain` (or `nix profile install github:eeschimosu/localbrain && localbrain init ~/brain`)
 - Hybrid search (supersession-aware): `localbrain --root ~/brain search "hosted vector database"`
 - Time-travel supersession query: `localbrain --root ~/brain search "hosted vector database" --as-of 2026-09-01`
-- Connect all 4 coding harnesses: `localbrain --root ~/brain connect --harness all`
+- Connect supported coding harnesses: `localbrain --root ~/brain connect --harness all --apply`
 - Run the local MCP server (stdio): `localbrain-mcp --root ~/brain` (supports `--scope full|thin`, `--readonly`, and `--http` with DNS-rebinding Host guard + optional Bearer token)
 - Conflict-free multi-machine git sync: `localbrain --root ~/brain sync push` (`merge=lines` 3-way merge driver + pre-push `gitleaks` guard)
 

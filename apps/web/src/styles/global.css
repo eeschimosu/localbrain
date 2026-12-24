@@ -5,8 +5,8 @@
   --surface: #ffffff;
   --sunken: #eeede7;
   --seg-on: #ffffff;
-  --line: #dcdad1;
-  --line-strong: #b9b7ac;
+  --line: #d4d2c8;
+  --line-strong: #8c897d;
   --ink: #0e1116;
   --ink-2: #4b5260;
   --ink-3: #646b78;
@@ -37,8 +37,8 @@
   --surface: #161b23;
   --sunken: #0a0d11;
   --seg-on: #2b3443;
-  --line: #28303d;
-  --line-strong: #46516a;
+  --line: #2d3647;
+  --line-strong: #5c6882;
   --ink: #f3f2ed;
   --ink-2: #b1bac9;
   --ink-3: #8d97a8;
@@ -132,9 +132,10 @@ p {
   position: sticky;
   top: 0;
   z-index: 40;
-  height: var(--header-h);
+  min-height: var(--header-h);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
   background: var(--ground);
   border-bottom: 1px solid transparent;
 }
@@ -146,6 +147,7 @@ p {
 .header-row {
   display: flex;
   align-items: center;
+  min-height: 64px;
   gap: 2rem;
 }
 
@@ -802,8 +804,8 @@ html:not(.js) .theme-toggle {
 /* Pinned query trace */
 .route-stage {
   position: relative;
-  height: 320svh;
-  margin-top: clamp(4rem, 7vw, 6.5rem);
+  height: 220svh;
+  margin-top: clamp(3rem, 6vw, 5rem);
   background: var(--surface);
   border-block: 1px solid var(--line);
 }
@@ -947,7 +949,7 @@ html:not(.js) .theme-toggle {
 }
 
 .js .rn {
-  opacity: 0.38;
+  opacity: 0.7;
   transition: opacity 250ms var(--ease);
 }
 
@@ -1435,6 +1437,92 @@ html:not(.js) .theme-toggle {
   font-family: var(--font-mono);
   font-size: 0.9em;
   color: var(--ink);
+  white-space: nowrap;
+}
+
+.mobile-nav {
+  display: none;
+  border-top: 1px solid var(--line);
+  background: var(--ground);
+}
+
+.mobile-nav__row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 38px;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  overflow-x: auto;
+}
+
+.mobile-nav__row a {
+  white-space: nowrap;
+}
+
+.mobile-nav__row a:hover {
+  color: var(--ink);
+}
+
+.install-note {
+  margin: 0.55rem 0 0;
+  font-size: 0.85rem;
+  color: var(--accent-text);
+}
+
+.install-next {
+  margin: 0.7rem 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+.install-next code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--ink);
+}
+
+.wb-heading {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+}
+
+.wb-preset-label {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.g-node:focus-visible circle {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.term__note {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.term__copy {
+  margin-left: auto;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--r-sm);
+  padding: 0.25rem 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.term__copy:hover {
+  border-color: var(--ink);
 }
 
 @media (min-width: 1400px) {
@@ -1447,8 +1535,17 @@ html:not(.js) .theme-toggle {
 }
 
 @media (max-width: 1100px) {
+  :root {
+    --header-h: 102px;
+  }
+
   .nav-links {
     display: none;
+  }
+
+  .mobile-nav {
+    display: block;
+    width: 100%;
   }
 
   .wb-grid {
@@ -1475,6 +1572,13 @@ html:not(.js) .theme-toggle {
 }
 
 @media (max-width: 860px) {
+  .seg button,
+  .wb-preset,
+  .wb-cli,
+  .term__copy {
+    min-height: 40px;
+  }
+
   .hero-grid,
   .split,
   .core,
@@ -1573,6 +1677,10 @@ html:not(.js) .theme-toggle {
 
 @media (max-width: 640px) {
   body {
+    font-size: 16px;
+  }
+
+  .wb-input {
     font-size: 16px;
   }
 
@@ -1704,5 +1812,11 @@ html:not(.js) .theme-toggle {
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+  }
+
+  .route-stage,
+  .route-pin {
+    height: auto;
+    position: static;
   }
 }

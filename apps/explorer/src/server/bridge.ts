@@ -1,26 +1,41 @@
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
-const execFileAsync = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const engineSrc = resolve(here, "../../../../packages/engine/src");
 
 export interface EngineBridgeOptions {
-  root: string;
+  root?: string;
+  autoInit?: boolean;
+}
+
+function defaultVaultResolution(): { root: string; allowAutoInit: boolean } {
+  if (process.env.LOCALBRAIN_ROOT) {
+    return { root: resolve(process.env.LOCALBRAIN_ROOT), allowAutoInit: false };
+  }
+  const homeBrain = resolve(homedir(), "brain");
+  if (existsSync(resolve(homeBrain, "brain.toml"))) {
+    return { root: homeBrain, allowAutoInit: false };
+  }
+  return { root: resolve(tmpdir(), "localbrain-explorer-vault"), allowAutoInit: true };
 }
 
 export class LocalBrainBridge {
   readonly root: string;
+  readonly allowAutoInit: boolean;
 
-  constructor(options?: Partial<EngineBridgeOptions>) {
-    this.root =
-      options?.root ??
-      process.env.LOCALBRAIN_ROOT ??
-      resolve(tmpdir(), "localbrain-explorer-vault");
+  constructor(options?: EngineBridgeOptions) {
+    if (options?.root) {
+      this.root = resolve(options.root);
+      this.allowAutoInit = options.autoInit ?? true;
+    } else {
+      const def = defaultVaultResolution();
+      this.root = def.root;
+      this.allowAutoInit = options?.autoInit ?? def.allowAutoInit;
+    }
   }
 
   private env(): NodeJS.ProcessEnv {
@@ -36,33 +51,70 @@ export class LocalBrainBridge {
     if (existsSync(resolve(this.root, "brain.toml"))) {
       return;
     }
+    if (!this.allowAutoInit) {
+      throw new Error(
+        `Vault at ${this.root} is not initialized (missing brain.toml). Run \`localbrain init "${this.root}"\` first.`,
+      );
+    }
     await this.run(["init", this.root]);
   }
 
-  async run<T = unknown>(args: string[]): Promise<T> {
+  async run<T = unknown>(args: string[], stdinText?: string): Promise<T> {
     const fullArgs = ["-m", "localbrain.cli", "--root", this.root, "--json", ...args];
-    try {
-      const { stdout } = await execFileAsync("python3", fullArgs, {
+    return new Promise<T>((resolvePromise, rejectPromise) => {
+      const child = spawn("python3", fullArgs, {
         env: this.env(),
-        maxBuffer: 8 * 1024 * 1024,
+        stdio: ["pipe", "pipe", "pipe"],
       });
-      return JSON.parse(stdout) as T;
-    } catch (error) {
-      const err = error as { stdout?: string; stderr?: string; message?: string };
-      if (err.stdout) {
-        try {
-          const parsed = JSON.parse(err.stdout) as Record<string, unknown>;
-          if (parsed && parsed.ok === false && typeof parsed.error === "string") {
-            throw new Error(parsed.error);
+
+      const stdoutChunks: Buffer[] = [];
+      const stderrChunks: Buffer[] = [];
+      let totalBytes = 0;
+      const maxBytes = 8 * 1024 * 1024;
+
+      child.stdout.on("data", (chunk: Buffer) => {
+        totalBytes += chunk.length;
+        if (totalBytes <= maxBytes) {
+          stdoutChunks.push(chunk);
+        }
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderrChunks.push(chunk);
+      });
+      child.on("error", (err) => {
+        rejectPromise(err);
+      });
+      child.on("close", (code) => {
+        const stdout = Buffer.concat(stdoutChunks).toString("utf-8").trim();
+        const stderr = Buffer.concat(stderrChunks).toString("utf-8").trim();
+        if (code === 0) {
+          try {
+            resolvePromise(JSON.parse(stdout) as T);
+          } catch {
+            rejectPromise(new Error(stderr || "Invalid JSON from localbrain engine"));
           }
-          return parsed as T;
-        } catch (parseOrDomainErr) {
-          if (parseOrDomainErr instanceof Error && parseOrDomainErr.name !== "SyntaxError") {
-            throw parseOrDomainErr;
+          return;
+        }
+        if (stdout) {
+          try {
+            const parsed = JSON.parse(stdout) as Record<string, unknown>;
+            if (parsed && parsed.ok === false && typeof parsed.error === "string") {
+              rejectPromise(new Error(parsed.error));
+              return;
+            }
+            resolvePromise(parsed as T);
+            return;
+          } catch {
+            // Fall through to stderr error
           }
         }
+        rejectPromise(new Error(stderr || `localbrain engine command failed (exit ${code ?? 1})`));
+      });
+
+      if (stdinText !== undefined) {
+        child.stdin.write(stdinText);
       }
-      throw new Error(err.stderr?.trim() || err.message || "localbrain engine command failed");
-    }
+      child.stdin.end();
+    });
   }
 }

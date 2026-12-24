@@ -22,9 +22,15 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("onepassword-sa", re.compile(r"\bops_[A-Za-z0-9_-]{40,}\b")),
     ("jwt-token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
     (
+        "url-credentials",
+        re.compile(
+            r"\b(?:https?|postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|ftp|sftp|mssql|clickhouse)://[^/\s:@\"']+:[^/\s@\"']{4,}@[^\s\"']+"
+        ),
+    ),
+    (
         "generic-secret-assignment",
         re.compile(
-            r"(?i)\b(?:password|passwd|api[_-]?key|secret[_-]?key|access[_-]?token|private[_-]?token)\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+]{12,}['\"]?"
+            r"""(?i)(?:^|[^A-Za-z0-9])(?:[A-Za-z0-9]+[_-])*(?:password|passwd|api[_-]?key|secret[_-]?key|access[_-]?token|private[_-]?token)["']?\s*[:=]\s*["']?(?!op://)[A-Za-z0-9_\-./+!@#$%^&*]{12,}["']?"""
         ),
     ),
 )
@@ -53,7 +59,13 @@ def resolve_gitleaks(explicit: str | None = None) -> str | None:
     return shutil.which("gitleaks")
 
 
-def scan_text(text: str, *, path: str = "<input>", gitleaks_bin: str | None = None, config_path: Path | None = None) -> list[SecretFinding]:
+def scan_text(
+    text: str,
+    *,
+    path: str = "<input>",
+    gitleaks_bin: str | None = None,
+    config_path: Path | None = None,
+) -> list[SecretFinding]:
     findings: list[SecretFinding] = []
     lines = text.splitlines()
     for lineno, line in enumerate(lines, start=1):
@@ -96,6 +108,7 @@ def _run_gitleaks_dir(
     config_path: Path | None = None,
     display_path: str | None = None,
 ) -> list[SecretFinding]:
+    label = display_path or str(target_dir)
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as report_file:
         report_path = Path(report_file.name)
     try:
@@ -114,12 +127,51 @@ def _run_gitleaks_dir(
         if config_path and config_path.is_file():
             cmd.extend(["--config", str(config_path)])
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-        if proc.returncode == 0 or not report_path.is_file():
+        if proc.returncode == 0:
             return []
+        if proc.returncode != 1:
+            detail = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()[:120]
+            return [
+                SecretFinding(
+                    rule="gitleaks-error",
+                    path=label,
+                    line=1,
+                    engine="gitleaks",
+                    snippet=f"gitleaks failed ({proc.returncode}): {detail}",
+                )
+            ]
+        if not report_path.is_file():
+            return [
+                SecretFinding(
+                    rule="gitleaks-error",
+                    path=label,
+                    line=1,
+                    engine="gitleaks",
+                    snippet="gitleaks exited 1 without writing a report",
+                )
+            ]
         raw = report_path.read_text(encoding="utf-8").strip()
         if not raw:
-            return []
+            return [
+                SecretFinding(
+                    rule="gitleaks-error",
+                    path=label,
+                    line=1,
+                    engine="gitleaks",
+                    snippet="gitleaks exited 1 with an empty report",
+                )
+            ]
         items = json.loads(raw)
+        if not isinstance(items, list) or not items:
+            return [
+                SecretFinding(
+                    rule="gitleaks-error",
+                    path=label,
+                    line=1,
+                    engine="gitleaks",
+                    snippet="gitleaks exited 1 with an unparseable or empty finding list",
+                )
+            ]
         out: list[SecretFinding] = []
         for item in items:
             if not isinstance(item, dict):
@@ -133,11 +185,50 @@ def _run_gitleaks_dir(
                     snippet=_redact(str(item.get("Secret", "redacted"))),
                 )
             )
+        if not out:
+            return [
+                SecretFinding(
+                    rule="gitleaks-error",
+                    path=label,
+                    line=1,
+                    engine="gitleaks",
+                    snippet="gitleaks exited 1 with zero valid finding entries",
+                )
+            ]
         return out
-    except (OSError, ValueError):
-        return []
+    except (OSError, ValueError) as exc:
+        return [
+            SecretFinding(
+                rule="gitleaks-error",
+                path=label,
+                line=1,
+                engine="gitleaks",
+                snippet=f"gitleaks invocation error: {str(exc)[:100]}",
+            )
+        ]
     finally:
         report_path.unlink(missing_ok=True)
+
+
+def scan_blobs(
+    blobs: list[tuple[str, bytes]],
+    *,
+    config_path: Path | None = None,
+    gitleaks_bin: str | None = None,
+) -> list[SecretFinding]:
+    findings: list[SecretFinding] = []
+    cfg_file = config_path if (config_path and config_path.is_file()) else None
+    for rel, raw in blobs:
+        text = raw.decode("utf-8", errors="ignore")
+        findings.extend(
+            scan_text(
+                text,
+                path=rel,
+                gitleaks_bin=gitleaks_bin,
+                config_path=cfg_file,
+            )
+        )
+    return findings
 
 
 def scan_paths(
@@ -148,20 +239,60 @@ def scan_paths(
 ) -> list[SecretFinding]:
     findings: list[SecretFinding] = []
     config_path = root / ".gitleaks.toml"
+    cfg_file = config_path if config_path.is_file() else None
     for rel in rel_paths:
         full = root / rel
-        if not full.is_file():
+        if not full.exists():
+            findings.append(
+                SecretFinding(
+                    rule="unreadable-path",
+                    path=rel,
+                    line=1,
+                    engine="builtin",
+                    snippet="path listed for sync could not be read",
+                )
+            )
+            continue
+        if full.is_dir():
+            for child in sorted(full.rglob("*")):
+                if child.is_file() and not child.is_symlink():
+                    child_rel = child.relative_to(root).as_posix()
+                    try:
+                        text = child.read_text(encoding="utf-8", errors="ignore")
+                    except OSError:
+                        findings.append(
+                            SecretFinding(
+                                rule="unreadable-path",
+                                path=child_rel,
+                                line=1,
+                                engine="builtin",
+                                snippet="file could not be read for secret scanning",
+                            )
+                        )
+                        continue
+                    findings.extend(
+                        scan_text(text, path=child_rel, gitleaks_bin=gitleaks_bin, config_path=cfg_file)
+                    )
             continue
         try:
             text = full.read_text(encoding="utf-8", errors="ignore")
         except OSError:
+            findings.append(
+                SecretFinding(
+                    rule="unreadable-path",
+                    path=rel,
+                    line=1,
+                    engine="builtin",
+                    snippet="file could not be read for secret scanning",
+                )
+            )
             continue
         findings.extend(
             scan_text(
                 text,
                 path=rel,
                 gitleaks_bin=gitleaks_bin,
-                config_path=config_path if config_path.is_file() else None,
+                config_path=cfg_file,
             )
         )
     return findings

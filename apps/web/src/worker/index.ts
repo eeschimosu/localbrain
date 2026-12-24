@@ -5,9 +5,11 @@ import {
   DATA_BOUNDARY_NOTE,
   findDemoNote,
   handleDemoMcp,
-  type JsonRpcRequest,
+  MAX_DEMO_QUERY_CHARS,
 } from "./mcp.ts";
 import { BASE_URL, buildOpenApiSpec } from "./openapi.ts";
+
+const MAX_WORKER_BODY_BYTES = 64 * 1024; // 64 KiB
 
 export interface WorkerEnv {
   SITE_URL?: string;
@@ -129,14 +131,14 @@ function buildSitemapXml(baseUrl: string): string {
 function buildLlmsTxt(baseUrl: string): string {
   return `# LocalBrain
 
-> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Codex, Gemini, and T3 Code in under 15 ms locally with mandatory gitleaks secret scanning and zero cloud lock-in.
+> Local-first, git-synced AI memory appliance (SQLite FTS5 + ONNX + MCP). Plain Markdown in git is the sole source of truth, shared across Claude Code, Cursor, Codex, Gemini, and T3 Code in 23 ms p50 across 1,000 notes (4.3 ms across 100 notes) with mandatory gitleaks secret scanning and zero cloud lock-in.
 
 ## Quick Start (Local CLI)
 
-- Install and initialize a local vault: \`npx localbrain init ~/brain\` (also \`brew install localbrain\`, \`nix run github:localbrain/localbrain\`, \`uvx localbrain\`)
+- Install and initialize a local vault: \`uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain\` (or \`nix profile install github:eeschimosu/localbrain && localbrain init ~/brain\`)
 - Hybrid search (supersession-aware): \`localbrain --root ~/brain search "hosted vector database"\`
 - Time-travel supersession query: \`localbrain --root ~/brain search "hosted vector database" --as-of 2026-09-01\`
-- Connect all 4 coding harnesses: \`localbrain --root ~/brain connect --harness all\`
+- Connect supported coding harnesses: \`localbrain --root ~/brain connect --harness all --apply\`
 - Run the local MCP server (stdio): \`localbrain-mcp --root ~/brain\`
 - Conflict-free multi-machine git sync: \`localbrain --root ~/brain sync push\` (\`merge=lines\` 3-way merge driver + pre-push \`gitleaks\` guard)
 
@@ -274,9 +276,39 @@ export async function handleWorkerRequest(
           { ...rlHeaders, Allow: "POST, OPTIONS" },
         );
       }
-      let payload: JsonRpcRequest;
+      const contentLen = request.headers.get("Content-Length");
+      if (contentLen && Number(contentLen) > MAX_WORKER_BODY_BYTES) {
+        return jsonResponse(
+          {
+            jsonrpc: "2.0",
+            id: null,
+            error: {
+              code: -32600,
+              message: `Payload too large (max ${MAX_WORKER_BODY_BYTES} bytes)`,
+            },
+          },
+          413,
+          rlHeaders,
+        );
+      }
+      const rawText = await request.text();
+      if (new TextEncoder().encode(rawText).byteLength > MAX_WORKER_BODY_BYTES) {
+        return jsonResponse(
+          {
+            jsonrpc: "2.0",
+            id: null,
+            error: {
+              code: -32600,
+              message: `Payload too large (max ${MAX_WORKER_BODY_BYTES} bytes)`,
+            },
+          },
+          413,
+          rlHeaders,
+        );
+      }
+      let payload: unknown;
       try {
-        payload = (await request.json()) as JsonRpcRequest;
+        payload = JSON.parse(rawText);
       } catch {
         return jsonResponse(
           {
@@ -300,6 +332,13 @@ export async function handleWorkerRequest(
 
     if (request.method === "GET" && path === "/api/demo/search") {
       const q = (url.searchParams.get("q") ?? "hosted vector database").trim();
+      if (q.length > MAX_DEMO_QUERY_CHARS) {
+        return jsonResponse(
+          { error: `Query exceeds maximum length (${MAX_DEMO_QUERY_CHARS} characters)` },
+          400,
+          rlHeaders,
+        );
+      }
       const mode = url.searchParams.get("mode") === "bm25" ? "bm25" : "hybrid";
       const asOfParam = url.searchParams.get("as_of") ?? "";
       const asOf = /^\d{4}-\d{2}-\d{2}$/.test(asOfParam) ? asOfParam : undefined;

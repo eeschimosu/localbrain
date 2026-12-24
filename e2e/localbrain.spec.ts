@@ -212,7 +212,7 @@ test.describe("LocalBrain landing page", () => {
     // Install tabs
     await page.locator('#install-switcher button:has-text("nix")').click();
     await expect(page.locator("#install-text")).toContainText(
-      "nix run github:eeschimosu/localbrain",
+      "nix profile install github:eeschimosu/localbrain",
     );
 
     // Sync & harness switchers
@@ -247,17 +247,17 @@ test.describe("LocalBrain Memory Explorer (Hono 4 + React 19)", () => {
       path: resolve(SHOT_DIR, `explorer-search-${testInfo.project.name}.png`),
     });
 
-    await page.getByRole("tab", { name: "Graph" }).click();
+    await page.getByRole("button", { name: "Graph" }).click();
     await expect(page.locator(".graph-svg circle").first()).toBeVisible();
 
-    await page.getByRole("tab", { name: "Sync & Inbox" }).click();
+    await page.getByRole("button", { name: "Sync & Inbox" }).click();
     await page.locator('input[placeholder="Note title"]').fill("Secret Guard E2E Test");
     const fakeSecret = `sk-proj-${"Z9y8X7w6V5u4T3s2R1q0P9o8N7m6"}`;
     await page.locator("textarea").fill(`Leaked token ${fakeSecret}`);
     await page.getByRole("button", { name: "Scan and propose" }).click();
     await expect(page.locator(".feedback-err")).toContainText("secret guard");
 
-    await page.getByRole("tab", { name: "Health" }).click();
+    await page.getByRole("button", { name: "Health" }).click();
     await expect(page.locator("h1")).toContainText("Vault health and recall benchmark");
 
     expect(errors).toEqual([]);

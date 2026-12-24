@@ -42,7 +42,10 @@ def _parse_iso(ts: str) -> datetime | None:
     if not ts:
         return None
     try:
-        return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
     except ValueError:
         return None
 
@@ -73,16 +76,28 @@ def _is_lease_live(fm: dict[str, str], now: datetime) -> bool:
     return True
 
 
-def list_tasks(cfg: BrainConfig, *, status: str | None = None) -> list[TaskSummary]:
-    tasks_dir = cfg.root / "memory" / "tasks"
-    if not tasks_dir.is_dir():
+def list_tasks(
+    cfg: BrainConfig,
+    *,
+    status: str | None = None,
+    exclude_prefixes: tuple[str, ...] | None = None,
+) -> list[TaskSummary]:
+    if exclude_prefixes and "memory" in {p.casefold() for p in exclude_prefixes}:
         return []
+    tasks_dir = cfg.root / "memory" / "tasks"
+    if not tasks_dir.is_dir() or tasks_dir.is_symlink():
+        return []
+    root_real = cfg.root.resolve()
     now = _now_utc()
     out: list[TaskSummary] = []
     for path in sorted(tasks_dir.glob("*.md")):
-        if path.name.lower() == "readme.md":
+        if path.name.lower() == "readme.md" or path.is_symlink():
             continue
-        text = path.read_text(encoding="utf-8", errors="ignore")
+        try:
+            path.resolve().relative_to(root_real)
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except (ValueError, OSError):
+            continue
         fm, body, _ = parse_frontmatter(text)
         st = fm.get("status", "open").lower()
         if status and status != "all" and st != status.lower():
@@ -121,14 +136,17 @@ def _update_frontmatter_lines(text: str, updates: dict[str, str]) -> str:
     rest = text[end_idx:]
     lines = fm_block.splitlines()
     remaining = dict(updates)
+    managed_keys = set(updates.keys())
     new_lines: list[str] = []
     for line in lines:
         if ":" in line and not line.startswith(" "):
             key = line.split(":", 1)[0].strip().lower()
-            if key in remaining:
-                val = remaining.pop(key)
-                if val:
-                    new_lines.append(f"{key}: {val}")
+            if key in managed_keys:
+                if key in remaining:
+                    val = remaining.pop(key)
+                    if val:
+                        new_lines.append(f"{key}: {val}")
+                # Drop any duplicate occurrences of managed keys (e.g. after merge=lines)
                 continue
         new_lines.append(line)
     for k, v in remaining.items():
@@ -144,6 +162,7 @@ def lease_task(
     owner: str,
     release: bool = False,
     ttl_minutes: int | None = None,
+    record_pid: bool = True,
 ) -> dict:
     if not SLUG_RE.match(slug):
         raise ValueError(f"Invalid task slug: {slug}")
@@ -151,9 +170,17 @@ def lease_task(
         raise ValueError(f"Invalid owner identifier: {owner}")
 
     tasks_dir = cfg.root / "memory" / "tasks"
+    if tasks_dir.is_symlink():
+        raise PermissionError("Refusing symlinked tasks directory")
     task_file = tasks_dir / f"{slug}.md"
+    if task_file.is_symlink():
+        raise PermissionError(f"Refusing symlinked task file: memory/tasks/{slug}.md")
     if not task_file.is_file():
         raise FileNotFoundError(f"Task not found: memory/tasks/{slug}.md")
+    try:
+        task_file.resolve().relative_to(cfg.root.resolve())
+    except ValueError as exc:
+        raise PermissionError("Task file escapes brain root") from exc
 
     lock_path = cfg.index_path.parent / "lease.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -218,7 +245,7 @@ def lease_task(
                     "owner": owner,
                     "lease_until": until_iso,
                     "lease_host": local_host,
-                    "lease_pid": str(os.getpid()),
+                    "lease_pid": str(os.getpid()) if record_pid else "",
                     "updated": now.strftime("%Y-%m-%d"),
                 },
             )

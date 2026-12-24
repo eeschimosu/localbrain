@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import os
+import re
 import socket
 import subprocess
 import tempfile
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from .config import BrainConfig
-from .secrets import SecretFinding, scan_paths
+from .secrets import SecretFinding, scan_blobs, scan_paths
 
 GITATTRIBUTES_RULES = """\
 # LocalBrain conflict-free merge rules (installed by `localbrain sync`)
@@ -21,6 +23,8 @@ memory/tasks/*.md merge=lines
 memory/gaps/*.log merge=union
 inbox/*.md merge=union
 """
+
+URL_USERINFO_RE = re.compile(r"(^[a-zA-Z][a-zA-Z0-9+.-]*://)([^/@\s]+)@")
 
 
 @dataclass(frozen=True)
@@ -38,11 +42,33 @@ class SyncResult:
         return asdict(self)
 
 
+def sanitize_remote_url(url: str) -> str:
+    """Strip embedded userinfo/credentials from remote URLs before returning in status/health."""
+    if not url:
+        return url
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme and parsed.netloc and "@" in parsed.netloc:
+            hostpart = parsed.netloc.rsplit("@", 1)[1]
+            return urlunsplit((parsed.scheme, f"***@{hostpart}", parsed.path, parsed.query, parsed.fragment))
+    except ValueError:
+        pass
+    return URL_USERINFO_RE.sub(r"\1***@", url)
+
+
 def _git(root: Path, *args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", str(root), *args],
         capture_output=True,
         text=True,
+        check=check,
+    )
+
+
+def _git_bytes(root: Path, *args: str, check: bool = False) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        capture_output=True,
         check=check,
     )
 
@@ -145,58 +171,252 @@ def ensure_merge_driver(root: Path, driver_cmd: str = "localbrain sync merge-lin
         attrs.write_text(GITATTRIBUTES_RULES, encoding="utf-8")
 
 
-def _list_remotes(cfg: BrainConfig) -> list[tuple[str, str]]:
+def _list_remotes(cfg: BrainConfig) -> list[tuple[str, str, bool]]:
     if cfg.remotes:
         host = socket.gethostname().split(".")[0].lower()
-        out: list[tuple[str, str]] = []
+        out: list[tuple[str, str, bool]] = []
         for rem in cfg.remotes:
             url = rem.local_path if (rem.local_path and host in rem.hosts) else rem.url
-            out.append((rem.name, url))
+            out.append((rem.name, url, rem.readonly))
         return out
     proc = _git(cfg.root, "remote")
     names = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-    remotes: list[tuple[str, str]] = []
+    remotes: list[tuple[str, str, bool]] = []
     for name in names:
         url = _git(cfg.root, "remote", "get-url", name).stdout.strip()
         if url:
-            remotes.append((name, url))
+            remotes.append((name, url, False))
     return remotes
 
 
-def _changed_files(root: Path) -> list[str]:
-    proc = _git(root, "status", "--porcelain")
-    paths: list[str] = []
-    for line in proc.stdout.splitlines():
-        if len(line) < 4:
+def _changed_entries(root: Path) -> list[tuple[str, str]]:
+    """Parse `git status --porcelain=v1 -z -uall` safely for all filenames including UTF-8 & untracked dirs."""
+    proc = _git_bytes(root, "status", "--porcelain=v1", "-z", "-uall")
+    if proc.returncode != 0:
+        return []
+    tokens = proc.stdout.split(b"\x00")
+    entries: list[tuple[str, str]] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        i += 1
+        if len(tok) < 4:
             continue
-        raw = line[3:].strip()
-        if " -> " in raw:
-            raw = raw.split(" -> ", 1)[1]
-        if raw.startswith('"') and raw.endswith('"'):
-            raw = raw[1:-1]
-        if raw:
-            paths.append(raw)
-    return paths
+        status = tok[:2].decode("ascii", errors="replace")
+        path_bytes = tok[3:]
+        # In porcelain -z, R/C records are followed by the original path as the next NUL token.
+        if status[0] in ("R", "C") or status[1] in ("R", "C"):
+            if i < len(tokens):
+                i += 1
+        path = path_bytes.decode("utf-8", errors="surrogateescape")
+        if path:
+            entries.append((status, path))
+    return entries
 
 
-def _resolve_unmerged_to_sidecars(root: Path, host: str) -> list[str]:
-    proc = _git(root, "diff", "--name-only", "--diff-filter=U")
-    unmerged = [p.strip() for p in proc.stdout.splitlines() if p.strip()]
+def _changed_files(root: Path) -> list[str]:
+    return [path for _status, path in _changed_entries(root)]
+
+
+def _is_deleted_status(status: str) -> bool:
+    return status in (" D", "D ", "DD")
+
+
+def _scan_staged_blobs(root: Path, *, gitleaks_bin: str | None = None) -> list[SecretFinding]:
+    proc = _git_bytes(root, "diff", "--cached", "--name-status", "-z")
+    if proc.returncode != 0:
+        return [
+            SecretFinding(
+                rule="git-scan-error",
+                path="<index>",
+                line=1,
+                engine="builtin",
+                snippet="failed to enumerate staged blobs",
+            )
+        ]
+    tokens = proc.stdout.split(b"\x00")
+    blobs: list[tuple[str, bytes]] = []
+    findings: list[SecretFinding] = []
+    i = 0
+    while i < len(tokens):
+        st_b = tokens[i]
+        i += 1
+        if not st_b:
+            continue
+        st = st_b.decode("ascii", errors="replace")
+        if st.startswith(("R", "C")):
+            if i + 1 >= len(tokens):
+                break
+            _old_path = tokens[i]
+            path = tokens[i + 1].decode("utf-8", errors="surrogateescape")
+            i += 2
+        else:
+            if i >= len(tokens):
+                break
+            path = tokens[i].decode("utf-8", errors="surrogateescape")
+            i += 1
+        if st.startswith("D"):
+            continue
+        blob_proc = _git_bytes(root, "show", f":{path}")
+        if blob_proc.returncode != 0:
+            findings.append(
+                SecretFinding(
+                    rule="unreadable-path",
+                    path=path,
+                    line=1,
+                    engine="builtin",
+                    snippet="staged blob could not be read for secret scanning",
+                )
+            )
+            continue
+        blobs.append((path, blob_proc.stdout))
+
+    config_path = root / ".gitleaks.toml"
+    findings.extend(scan_blobs(blobs, config_path=config_path, gitleaks_bin=gitleaks_bin))
+    return findings
+
+
+def _scan_outgoing_commits(
+    root: Path,
+    remote_ref: str | None,
+    *,
+    gitleaks_bin: str | None = None,
+) -> list[SecretFinding]:
+    """Scan every blob introduced in outgoing commits before pushing to a remote."""
+    rev_spec = f"{remote_ref}..HEAD" if remote_ref else "HEAD"
+    rev_proc = _git(root, "rev-list", rev_spec)
+    if rev_proc.returncode != 0:
+        # Fallback to scanning HEAD if remote ref doesn't exist yet
+        rev_proc = _git(root, "rev-list", "HEAD")
+        if rev_proc.returncode != 0:
+            return []
+    commits = [c.strip() for c in rev_proc.stdout.splitlines() if c.strip()]
+    if not commits:
+        return []
+
+    findings: list[SecretFinding] = []
+    blobs: list[tuple[str, bytes]] = []
+    seen_blob_ids: set[str] = set()
+
+    for commit in commits:
+        dt = _git_bytes(root, "diff-tree", "--root", "--no-commit-id", "--name-status", "-r", "-z", commit)
+        if dt.returncode != 0:
+            findings.append(
+                SecretFinding(
+                    rule="git-scan-error",
+                    path=commit[:12],
+                    line=1,
+                    engine="builtin",
+                    snippet="failed to enumerate commit files for pre-push scan",
+                )
+            )
+            continue
+        tokens = dt.stdout.split(b"\x00")
+        i = 0
+        while i < len(tokens):
+            st_b = tokens[i]
+            i += 1
+            if not st_b:
+                continue
+            st = st_b.decode("ascii", errors="replace")
+            if st.startswith(("R", "C")):
+                if i + 1 >= len(tokens):
+                    break
+                path = tokens[i + 1].decode("utf-8", errors="surrogateescape")
+                i += 2
+            else:
+                if i >= len(tokens):
+                    break
+                path = tokens[i].decode("utf-8", errors="surrogateescape")
+                i += 1
+            if st.startswith("D"):
+                continue
+            oid_proc = _git(root, "rev-parse", f"{commit}:{path}")
+            if oid_proc.returncode != 0:
+                continue
+            oid = oid_proc.stdout.strip()
+            if oid in seen_blob_ids:
+                continue
+            seen_blob_ids.add(oid)
+            blob_proc = _git_bytes(root, "cat-file", "blob", oid)
+            if blob_proc.returncode != 0:
+                findings.append(
+                    SecretFinding(
+                        rule="unreadable-path",
+                        path=f"{commit[:8]}:{path}",
+                        line=1,
+                        engine="builtin",
+                        snippet="commit blob could not be read for pre-push scan",
+                    )
+                )
+                continue
+            blobs.append((path, blob_proc.stdout))
+
+    config_path = root / ".gitleaks.toml"
+    findings.extend(scan_blobs(blobs, config_path=config_path, gitleaks_bin=gitleaks_bin))
+    return findings
+
+
+def _resolve_unmerged_to_sidecars(root: Path, host: str) -> tuple[bool, list[str], str]:
+    proc = _git_bytes(root, "diff", "--name-only", "--diff-filter=U", "-z")
+    unmerged = [p.decode("utf-8", errors="surrogateescape") for p in proc.stdout.split(b"\x00") if p]
+    if not unmerged:
+        return False, [], "no unmerged paths"
+
     sidecars: list[str] = []
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     for rel in unmerged:
-        ours_blob = _git(root, "show", f":2:{rel}")
-        theirs_blob = _git(root, "show", f":3:{rel}")
-        sidecar = f"{rel}.conflict-{host}-{stamp}"
-        sidecar_path = root / sidecar
-        sidecar_path.parent.mkdir(parents=True, exist_ok=True)
-        if ours_blob.returncode == 0:
-            sidecar_path.write_text(ours_blob.stdout, encoding="utf-8")
-        if theirs_blob.returncode == 0:
-            (root / rel).write_text(theirs_blob.stdout, encoding="utf-8")
-        _git(root, "add", rel, sidecar)
-        sidecars.append(sidecar)
-    return sidecars
+        ours_blob = _git_bytes(root, "show", f":2:{rel}")
+        theirs_blob = _git_bytes(root, "show", f":3:{rel}")
+        has_ours = ours_blob.returncode == 0
+        has_theirs = theirs_blob.returncode == 0
+
+        to_add: list[str] = []
+        if has_ours:
+            sidecar = f"{rel}.conflict-{host}-{stamp}"
+            sidecar_path = root / sidecar
+            sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+            sidecar_path.write_bytes(ours_blob.stdout)
+            to_add.append(sidecar)
+            sidecars.append(sidecar)
+
+        target_path = root / rel
+        if has_theirs:
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            target_path.write_bytes(theirs_blob.stdout)
+            to_add.append(rel)
+        else:
+            rm_proc = _git(root, "rm", "-f", "--ignore-unmatch", "--", rel)
+            if rm_proc.returncode != 0:
+                return False, sidecars, rm_proc.stderr.strip() or f"git rm failed for {rel}"
+
+        if to_add:
+            add_proc = _git(root, "add", "--", *to_add)
+            if add_proc.returncode != 0:
+                return False, sidecars, add_proc.stderr.strip() or f"git add failed for {to_add}"
+
+    return True, sidecars, ""
+
+
+def _remote_target(root: Path, name: str, url: str) -> str:
+    """Use configured git remote name if its URL matches; otherwise use the explicit URL from brain.toml."""
+    existing = _git(root, "remote", "get-url", name)
+    if existing.returncode == 0 and existing.stdout.strip() == url:
+        return name
+    return url
+
+
+def _fetch_remote_ref(root: Path, name: str, url: str, branch: str) -> tuple[bool, str | None]:
+    target = _remote_target(root, name, url)
+    refspec = f"refs/heads/{branch}:refs/remotes/{name}/{branch}"
+    fetch = _git(root, "fetch", "--quiet", target, refspec)
+    if fetch.returncode != 0:
+        # Remote might not have branch yet; check bare reachability
+        ls_proc = _git(root, "ls-remote", "--heads", target, branch)
+        if ls_proc.returncode == 0 and not ls_proc.stdout.strip():
+            return True, None
+        return False, None
+    return True, f"refs/remotes/{name}/{branch}"
 
 
 def sync_status(cfg: BrainConfig) -> dict:
@@ -205,7 +425,10 @@ def sync_status(cfg: BrainConfig) -> dict:
         return {"is_git": False, "branch": None, "dirty_files": [], "remotes": [], "ahead": 0, "behind": 0}
     branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "main"
     dirty = _changed_files(root)
-    remotes = [{"name": n, "url": u} for n, u in _list_remotes(cfg)]
+    remotes = [
+        {"name": n, "url": sanitize_remote_url(u), "readonly": ro}
+        for n, u, ro in _list_remotes(cfg)
+    ]
     ahead = 0
     behind = 0
     if remotes:
@@ -238,16 +461,25 @@ def sync_pull(cfg: BrainConfig) -> SyncResult:
 
     branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "main"
     host = socket.gethostname().split(".")[0].lower()
-    for name, _url in remotes:
-        fetch = _git(root, "fetch", "--quiet", name, branch)
-        if fetch.returncode != 0:
+    for name, url, _ro in remotes:
+        ok_fetch, remote_ref = _fetch_remote_ref(root, name, url, branch)
+        if not ok_fetch:
             continue
-        merge = _git(root, "merge", "--no-edit", f"{name}/{branch}")
+        if not remote_ref:
+            return SyncResult(ok=True, mode="pull", message=f"Remote {name} has no branch {branch} yet")
+        merge = _git(root, "merge", "--no-edit", remote_ref)
         if merge.returncode == 0:
             return SyncResult(ok=True, mode="pull", message=f"Pulled from {name}/{branch}")
-        sidecars = _resolve_unmerged_to_sidecars(root, host)
-        if sidecars:
-            _git(root, "commit", "-m", f"sync({host}): preserve conflict sidecar(s)")
+        resolved, sidecars, err_msg = _resolve_unmerged_to_sidecars(root, host)
+        if resolved:
+            cproc = _git(root, "commit", "-m", f"sync({host}): preserve conflict sidecar(s)")
+            if cproc.returncode != 0:
+                _git(root, "merge", "--abort")
+                return SyncResult(
+                    ok=False,
+                    mode="pull",
+                    message=f"Conflict resolution commit failed: {cproc.stderr.strip() or cproc.stdout.strip()}",
+                )
             return SyncResult(
                 ok=True,
                 mode="pull",
@@ -255,13 +487,17 @@ def sync_pull(cfg: BrainConfig) -> SyncResult:
                 conflicts=tuple(sidecars),
             )
         _git(root, "merge", "--abort")
-        return SyncResult(ok=False, mode="pull", message=f"Merge failed from {name}/{branch}: {merge.stderr.strip()}")
+        return SyncResult(
+            ok=False,
+            mode="pull",
+            message=f"Merge failed from {name}/{branch}: {err_msg or merge.stderr.strip()}",
+        )
 
     return SyncResult(
         ok=False,
         mode="pull",
         message="No reachable git remote",
-        failed_remotes=tuple(n for n, _ in remotes),
+        failed_remotes=tuple(n for n, _, _ in remotes),
     )
 
 
@@ -272,9 +508,11 @@ def sync_push(cfg: BrainConfig, *, message: str | None = None, dry_run: bool = F
     ensure_merge_driver(root)
     host = socket.gethostname().split(".")[0].lower()
 
-    changed = _changed_files(root)
-    # Mandatory secret guard before commit or push
-    findings: list[SecretFinding] = scan_paths(root, changed, gitleaks_bin=cfg.gitleaks_bin)
+    entries = _changed_entries(root)
+    non_deleted = [path for status, path in entries if not _is_deleted_status(status)]
+
+    # 1. Pre-stage secret scan of all non-deleted changed/untracked files
+    findings: list[SecretFinding] = scan_paths(root, non_deleted, gitleaks_bin=cfg.gitleaks_bin)
     if findings:
         return SyncResult(
             ok=False,
@@ -283,50 +521,124 @@ def sync_push(cfg: BrainConfig, *, message: str | None = None, dry_run: bool = F
             secret_findings=tuple(asdict(f) for f in findings),
         )
 
-    committed = False
-    if changed and not dry_run:
-        _git(root, "add", "-A")
-        commit_msg = message or f"brain({host}): sync {len(changed)} file(s)"
-        cproc = _git(root, "commit", "-m", commit_msg)
-        committed = cproc.returncode == 0
-
     remotes = _list_remotes(cfg)
-    if not remotes:
+    writable_remotes = [(n, u) for n, u, ro in remotes if not ro]
+    branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "main"
+
+    if dry_run:
+        # Never commit or merge during --dry-run; scan outgoing commits and verify remote reachability
+        pushed_dry: list[str] = []
+        failed_dry: list[str] = []
+        for name, url in writable_remotes:
+            ok_fetch, remote_ref = _fetch_remote_ref(root, name, url, branch)
+            out_findings = _scan_outgoing_commits(root, remote_ref, gitleaks_bin=cfg.gitleaks_bin)
+            if out_findings:
+                return SyncResult(
+                    ok=False,
+                    mode="push",
+                    message=f"Blocked by secret guard in outgoing commits: {len(out_findings)} finding(s).",
+                    secret_findings=tuple(asdict(f) for f in out_findings),
+                )
+            if ok_fetch:
+                pushed_dry.append(f"{name}(dry-run)")
+            else:
+                failed_dry.append(name)
+        if not writable_remotes:
+            return SyncResult(
+                ok=True,
+                mode="push",
+                message="Dry-run passed (no writable remotes configured)",
+            )
+        return SyncResult(
+            ok=len(pushed_dry) > 0,
+            mode="push",
+            message=f"Dry-run passed via {', '.join(pushed_dry)}" if pushed_dry else "Dry-run: no writable remote reachable",
+            pushed_remotes=tuple(pushed_dry),
+            failed_remotes=tuple(failed_dry),
+        )
+
+    committed = False
+    if entries:
+        add_proc = _git(root, "add", "-A")
+        if add_proc.returncode != 0:
+            return SyncResult(
+                ok=False,
+                mode="push",
+                message=f"Failed to stage changes: {add_proc.stderr.strip()}",
+            )
+        # 2. Scan exact staged blobs to eliminate TOCTOU window between scan and add
+        staged_findings = _scan_staged_blobs(root, gitleaks_bin=cfg.gitleaks_bin)
+        if staged_findings:
+            _git(root, "reset", "-q")
+            return SyncResult(
+                ok=False,
+                mode="push",
+                message=f"Blocked by secret guard on staged blobs: {len(staged_findings)} finding(s).",
+                secret_findings=tuple(asdict(f) for f in staged_findings),
+            )
+        commit_msg = message or f"brain({host}): sync {len(entries)} file(s)"
+        cproc = _git(root, "commit", "-m", commit_msg)
+        if cproc.returncode != 0:
+            return SyncResult(
+                ok=False,
+                mode="push",
+                message=f"Git commit failed: {cproc.stderr.strip() or cproc.stdout.strip()}",
+                committed=False,
+            )
+        committed = True
+
+    if not writable_remotes:
         return SyncResult(
             ok=True,
             mode="push",
-            message="Committed locally (no remotes configured)" if committed else "Clean working tree (no remotes)",
+            message="Committed locally (no writable remotes configured)" if committed else "Clean working tree (no writable remotes)",
             committed=committed,
         )
 
-    branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "main"
     pushed: list[str] = []
     failed: list[str] = []
     conflicts: list[str] = []
 
-    for name, _url in remotes:
-        fetch = _git(root, "fetch", "--quiet", name, branch)
-        if fetch.returncode == 0:
-            merge = _git(root, "merge", "--no-edit", f"{name}/{branch}")
+    for name, url in writable_remotes:
+        ok_fetch, remote_ref = _fetch_remote_ref(root, name, url, branch)
+        if ok_fetch and remote_ref:
+            merge = _git(root, "merge", "--no-edit", remote_ref)
             if merge.returncode != 0:
-                sidecars = _resolve_unmerged_to_sidecars(root, host)
-                if sidecars:
+                resolved, sidecars, _err = _resolve_unmerged_to_sidecars(root, host)
+                if resolved:
+                    cproc = _git(root, "commit", "-m", f"sync({host}): preserve conflict sidecar(s)")
+                    if cproc.returncode != 0:
+                        _git(root, "merge", "--abort")
+                        failed.append(name)
+                        continue
                     conflicts.extend(sidecars)
-                    _git(root, "commit", "-m", f"sync({host}): preserve conflict sidecar(s)")
                 else:
                     _git(root, "merge", "--abort")
                     failed.append(name)
                     continue
-        if dry_run:
-            pushed.append(f"{name}(dry-run)")
-            continue
-        pproc = _git(root, "push", name, f"HEAD:{branch}")
+
+        # 3. Mandatory pre-push scan of every blob in outgoing commits (blocks already-committed secrets!)
+        out_findings = _scan_outgoing_commits(root, remote_ref, gitleaks_bin=cfg.gitleaks_bin)
+        if out_findings:
+            return SyncResult(
+                ok=False,
+                mode="push",
+                message=f"Blocked by pre-push secret guard: {len(out_findings)} finding(s) in outgoing commits.",
+                committed=committed,
+                pushed_remotes=tuple(pushed),
+                failed_remotes=tuple(failed),
+                conflicts=tuple(conflicts),
+                secret_findings=tuple(asdict(f) for f in out_findings),
+            )
+
+        target = _remote_target(root, name, url)
+        pproc = _git(root, "push", target, f"HEAD:{branch}")
         if pproc.returncode == 0:
             pushed.append(name)
         else:
             failed.append(name)
 
-    ok = len(pushed) > 0 or not remotes
+    ok = len(pushed) > 0
     summary = f"Synced via {', '.join(pushed)}" if pushed else "Failed to push to any remote"
     if failed and pushed:
         summary += f" (fallback: {', '.join(failed)} unreachable)"

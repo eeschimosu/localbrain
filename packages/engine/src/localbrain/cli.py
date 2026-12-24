@@ -85,7 +85,8 @@ def build_parser() -> argparse.ArgumentParser:
     # propose
     p_prop = sub.add_parser("propose", parents=[common], help="Propose a new note into inbox/ (secret-scanned)")
     p_prop.add_argument("--title", required=True)
-    p_prop.add_argument("--body", required=True)
+    p_prop.add_argument("--body", default=None)
+    p_prop.add_argument("--body-stdin", action="store_true", help="Read proposal body from stdin")
     p_prop.add_argument("--kind", default="note")
     p_prop.add_argument("--links", default="")
 
@@ -239,8 +240,11 @@ def _dispatch(args: argparse.Namespace, as_json: bool) -> int:
         return 0
 
     if args.command == "propose":
+        body = sys.stdin.read() if args.body_stdin else (args.body or "")
+        if not body.strip():
+            raise ValueError("Proposal body must not be empty")
         links = [x.strip() for x in args.links.split(",") if x.strip()]
-        res = propose_knowledge(cfg, title=args.title, body=args.body, kind=args.kind, links=links, caller="cli", harness="cli")
+        res = propose_knowledge(cfg, title=args.title, body=body, kind=args.kind, links=links, caller="cli", harness="cli")
         _emit(res, as_json)
         return 0
 
@@ -248,7 +252,8 @@ def _dispatch(args: argparse.Namespace, as_json: bool) -> int:
         if args.task_cmd == "list":
             _emit([t.to_dict() for t in list_tasks(cfg, status=args.status)], as_json)
             return 0
-        res = lease_task(cfg, args.slug, owner=args.owner, release=args.release)
+        # CLI exits immediately, so rely on TTL rather than a short-lived PID
+        res = lease_task(cfg, args.slug, owner=args.owner, release=args.release, record_pid=False)
         _emit(res, as_json)
         return 0 if res.get("ok") else 1
 

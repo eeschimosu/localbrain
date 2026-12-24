@@ -45,10 +45,10 @@ class TestLeasesAndConnect(unittest.TestCase):
         self.assertTrue(rel["ok"])
         self.assertEqual(rel["action"], "released")
 
-    def test_connect_generates_all_four_harnesses(self) -> None:
+    def test_connect_generates_all_five_harnesses(self) -> None:
         specs = connect_harnesses(self.cfg, target="all", dry_run=True)
         harnesses = [s["harness"] for s in specs]
-        self.assertEqual(harnesses, ["claude", "codex", "gemini", "t3"])
+        self.assertEqual(harnesses, ["claude", "cursor", "codex", "gemini", "t3"])
         for spec in specs:
             self.assertTrue(spec["dry_run"])
             self.assertFalse(spec["applied"])
