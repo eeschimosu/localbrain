@@ -72,6 +72,29 @@ export function buildOpenApiSpec(baseUrl: string = BASE_URL): Record<string, unk
           },
         },
       },
+      "/api/health": {
+        get: {
+          operationId: "getHealth",
+          summary: "Liveness check",
+          responses: {
+            "200": {
+              description: "The Worker is answering",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["ok", "service"],
+                    properties: {
+                      ok: { type: "boolean", const: true },
+                      service: { type: "string", const: "localbrain" },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       "/api/demo/search": {
         get: {
           operationId: "searchDemoVault",

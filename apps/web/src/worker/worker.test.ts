@@ -351,4 +351,21 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     }
     expect((await get({ Range: "bytes=0-1" }, "/samples/demo-poster.webp")).status).toBe(200);
   });
+
+  it("answers GET and HEAD /api/health with 200 JSON", async () => {
+    const res = await handleWorkerRequest(
+      new Request("https://localbrain.iglustar.io/api/health"),
+      emptyEnv,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ ok: true, service: "localbrain" });
+
+    const head = await handleWorkerRequest(
+      new Request("https://localbrain.iglustar.io/api/health", { method: "HEAD" }),
+      emptyEnv,
+    );
+    expect(head.status).toBe(200);
+  });
 });

@@ -282,6 +282,15 @@ export async function handleWorkerRequest(
       : res;
   }
 
+  if (isRead && path === "/api/health") {
+    const res = jsonResponse({ ok: true, service: "localbrain" }, 200, {
+      "Cache-Control": "no-store",
+    });
+    return request.method === "HEAD"
+      ? new Response(null, { status: 200, headers: res.headers })
+      : res;
+  }
+
   // Rate-limited live demo MCP and REST endpoints
   if (path === "/mcp" || path.startsWith("/api/demo/")) {
     const clientIp =
