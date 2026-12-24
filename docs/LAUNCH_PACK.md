@@ -12,6 +12,7 @@ All launch copy uses these facts. If one changes, change it here first.
 |---|---|
 | Site | `https://localbrain.iglustar.io` |
 | Privacy policy | `https://localbrain.iglustar.io/privacy` |
+| Terms of use | `https://localbrain.iglustar.io/terms` |
 | Repository | `https://github.com/eeschimosu/localbrain` (MIT) |
 | Read-only demo MCP | `POST https://localbrain.iglustar.io/mcp` |
 | Discovery | `/.well-known/mcp.json`, `/openapi.json` (OpenAPI 3.1), `/llms.txt` |
@@ -66,7 +67,7 @@ Windsurf was renamed Devin Desktop in June 2026. Its current docs list `~/.confi
 - [ ] Both install commands work on a clean macOS machine and a clean Linux machine.
 - [x] The Wave L1 `connect` change (Antigravity, Windsurf, and `--apply` for Codex) is on public `main` (`d1ee2e2`). The install commands fetch from there.
 - [ ] Each harness in the table above has listed the tools and answered one `search`. Record the date and version; cut any that fail.
-- [ ] `/`, `/privacy`, `/.well-known/mcp.json`, `/openapi.json` and `/llms.txt` return 200, and `POST /mcp` answers `tools/list`.
+- [ ] `/`, `/privacy`, `/terms`, `/.well-known/mcp.json`, `/openapi.json` and `/llms.txt` return 200, and `POST /mcp` answers `tools/list`.
 - [ ] CI is green on the release commit.
 - [ ] The maintainer has the day free to answer comments.
 - [ ] Each community's current rules have been read while logged in. Reddit's rules pages could not be checked for this draft.
@@ -394,8 +395,8 @@ Use this to move from `localbrain.iglustar.io` to a dedicated domain. `getlocalb
 
 - [ ] Change `DEFAULT_SITE_URL` in `apps/web/src/config/site.ts` and the fallback in `apps/web/astro.config.mjs`.
 - [ ] In `apps/web/src/worker/index.ts`, extend the legacy-host redirect to include `localbrain.iglustar.io`. It currently matches only the older alias.
-- [x] `/privacy` and `/privacy/*` are in `runWorkerFirst` in both config files, so the old host can redirect that page. Keep them there.
-- [ ] Replace the host in `apps/web/src/pages/privacy.astro` and in `llms.txt`, `robots.txt` and `sitemap.xml` under `apps/web/public/`.
+- [x] `/privacy`, `/terms` and their `/*` paths are in `runWorkerFirst` in both config files, so the old host can redirect those pages. Keep them there.
+- [ ] Replace the host in `apps/web/src/pages/privacy.astro`, `terms.astro` and in `llms.txt`, `robots.txt` and `sitemap.xml` under `apps/web/public/`.
 - [ ] Change the URL printed on the social card in `scripts/render-og-card.mjs` and rebuild it.
 - [ ] Update the expected host in `apps/web/src/worker/worker.test.ts` and `e2e/localbrain.spec.ts`.
 

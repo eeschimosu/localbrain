@@ -26,6 +26,7 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     const sitemapBody = await sitemap.text();
     expect(sitemapBody).toContain("<loc>https://localbrain.iglustar.io/</loc>");
     expect(sitemapBody).toContain("<loc>https://localbrain.iglustar.io/privacy</loc>");
+    expect(sitemapBody).toContain("<loc>https://localbrain.iglustar.io/terms</loc>");
 
     const llms = await handleWorkerRequest(
       new Request("https://localbrain.iglustar.io/llms.txt"),

@@ -14,6 +14,8 @@ export default {
         "/",
         "/privacy",
         "/privacy/*",
+        "/terms",
+        "/terms/*",
         "/mcp",
         "/openapi.json",
         "/api/*",
