@@ -15,6 +15,7 @@ All launch copy uses these facts. If one changes, change it here first.
 | Repository | `https://github.com/eeschimosu/localbrain` (MIT) |
 | Read-only demo MCP | `POST https://localbrain.iglustar.io/mcp` |
 | Discovery | `/.well-known/mcp.json`, `/openapi.json` (OpenAPI 3.1), `/llms.txt` |
+| Social card | `https://localbrain.iglustar.io/og-card.webp` (1200×630, with a PNG copy at `/og-card.png`). Rebuild with `node scripts/render-og-card.mjs` |
 | Runtime | Python 3.12+, no required dependencies, macOS and Linux |
 | Install (uv) | `uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain` |
 | Install (Nix) | `nix profile install github:eeschimosu/localbrain && localbrain init ~/brain` |
@@ -29,7 +30,7 @@ All launch copy uses these facts. If one changes, change it here first.
 | 500 | 12.55 ms | 18.46 ms | 5.16 ms | 317 ms |
 | 1,000 | 23.03 ms | 33.09 ms | 7.93 ms | 734 ms |
 
-These are `hashed-256` numbers. There is no published ONNX benchmark, so never attach them to ONNX. The hosted demo is a separate TypeScript implementation over 11 synthetic notes, so never quote its timings as engine timings.
+These are `hashed-256` numbers. There is no published ONNX benchmark, so never attach them to ONNX. The hosted demo is a separate TypeScript implementation over 11 synthetic notes, and the site's "Time it on your device" card runs a JavaScript port in the visitor's browser. Never quote either one's timings as engine timings.
 
 ### Harness support
 
@@ -62,7 +63,7 @@ Windsurf was renamed Devin Desktop in June 2026. Its current docs list `~/.confi
 
 - [x] Benchmark figures match everywhere (`README.md`, `apps/web`, `docs/ARCHITECTURE.md`, `docs/LAUNCH_PACK.md`, `docs/DIRECTORIES_AND_BACKLINKS.md`, `docs/SOCIAL_30D.json`).
 - [ ] Both install commands work on a clean macOS machine and a clean Linux machine.
-- [ ] The Wave L1 `connect` change (Antigravity, Windsurf, and `--apply` for Codex) is on public `main`. The install commands fetch from there, and it was not committed when this pack was written.
+- [x] The Wave L1 `connect` change (Antigravity, Windsurf, and `--apply` for Codex) is on public `main` (`d1ee2e2`). The install commands fetch from there.
 - [ ] Each harness in the table above has listed the tools and answered one `search`. Record the date and version; cut any that fail.
 - [ ] `/`, `/privacy`, `/.well-known/mcp.json`, `/openapi.json` and `/llms.txt` return 200, and `POST /mcp` answers `tools/list`.
 - [ ] CI is green on the release commit.
@@ -391,8 +392,9 @@ Use this to move from `localbrain.iglustar.io` to a dedicated domain. `getlocalb
 
 - [ ] Change `DEFAULT_SITE_URL` in `apps/web/src/config/site.ts` and the fallback in `apps/web/astro.config.mjs`.
 - [ ] In `apps/web/src/worker/index.ts`, extend the legacy-host redirect to include `localbrain.iglustar.io`. It currently matches only the older alias.
-- [ ] Add `/privacy` and `/privacy/` to `runWorkerFirst` in both config files. Without this, static assets answer first and the old host never redirects that page. The existing alias already has this problem.
+- [x] `/privacy` and `/privacy/*` are in `runWorkerFirst` in both config files, so the old host can redirect that page. Keep them there.
 - [ ] Replace the host in `apps/web/src/pages/privacy.astro` and in `llms.txt`, `robots.txt` and `sitemap.xml` under `apps/web/public/`.
+- [ ] Change the URL printed on the social card in `scripts/render-og-card.mjs` and rebuild it.
 - [ ] Update the expected host in `apps/web/src/worker/worker.test.ts` and `e2e/localbrain.spec.ts`.
 
 ### Build and dry run

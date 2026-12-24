@@ -134,7 +134,7 @@
       "channel": "Bluesky",
       "theme": "Conflict sidecars",
       "hook": "Merge markers inside a note are a mess for people and worse for agents.",
-      "body": "When git can't merge a LocalBrain note, the synced version keeps the filename. Yours is saved beside it as a .conflict file with the machine and time. Both versions survive, without a <<<<<<<.",
+      "body": "When git can't merge a LocalBrain note, the synced version keeps the filename. Yours is saved beside it as a .conflict file. Both versions survive, without a <<<<<<<.",
       "cta": "https://github.com/eeschimosu/localbrain",
       "visual_cue": "File listing with note.md and note.md.conflict-laptop-20260901T101500Z side by side."
     },

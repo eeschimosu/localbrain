@@ -109,6 +109,73 @@ test.describe("LocalBrain landing page", () => {
     expect(await themeAtBody()).toBe("light");
   });
 
+  for (const theme of THEMES) {
+    test(`${theme}: hero photograph loads for this theme only`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem("localbrain-theme", t), theme);
+      const fetched: string[] = [];
+      page.on("request", (req) => {
+        if (req.url().includes("/hero-")) fetched.push(req.url());
+      });
+      await page.goto(WEB_URL);
+      const img = page.locator(`.plate__img--${theme} img`);
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
+        .toBeGreaterThan(0);
+      expect(fetched.length).toBeGreaterThan(0);
+      expect(fetched.filter((url) => !url.includes(`/hero-${theme}`))).toEqual([]);
+    });
+  }
+
+  test("social card is a 1200x630 WebP with a PNG copy", async ({ page, request }) => {
+    await page.goto(WEB_URL);
+    const urls = await page
+      .locator('meta[property="og:image"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute("content") ?? ""));
+    expect(urls.map((u) => new URL(u).pathname)).toEqual(["/og-card.webp", "/og-card.png"]);
+    for (const url of urls) {
+      const path = new URL(url).pathname;
+      expect((await request.get(WEB_URL + path)).status()).toBe(200);
+      const size = await page.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        return [img.naturalWidth, img.naturalHeight];
+      }, path);
+      expect(size).toEqual([1200, 630]);
+    }
+  });
+
+  test("search lab explains ranking and benchmarks in the tab", async ({ page }) => {
+    const problems = watchProblems(page);
+    await page.goto(WEB_URL, { waitUntil: "networkidle" });
+
+    // A typo: keywords miss, vectors still find the note
+    await page.locator("#lab-query").scrollIntoViewIfNeeded();
+    await expect(page.locator("#lab-verdict")).toContainText("Keywords matched nothing");
+    await expect(page.locator("#lab-hits li").first()).toContainText("TypeScript 7");
+    await page.locator('#lab-presets button[data-lab-q="secret scanning"]').click();
+    await expect(page.locator("#lab-hits li").first()).toContainText("keyword #1");
+
+    // Markup in the query stays inert, and nonsense says so
+    await page.locator("#lab-query").fill('<img src=x onerror="window.__xss=1">');
+    await page.locator("#lab-query").fill("zebra xylophone");
+    await expect(page.locator("#lab-verdict")).toHaveText("No match from keywords or vectors.");
+
+    // The first run starts on its own; a size button starts another
+    await page.locator("#lab-strip").scrollIntoViewIfNeeded();
+    await expect(page.locator("#lab-readout")).toContainText("Indexed 100 notes");
+    await page.locator('#lab-size button[data-notes="1000"]').click();
+    await expect(page.locator("#lab-readout")).toContainText("Indexed 1000 notes", {
+      timeout: 30_000,
+    });
+    await expect(page.locator('[data-strip="hybrid"] .strip__dot')).toHaveCount(24);
+    await expect(page.locator('[data-strip="keywords"] .strip__dot')).toHaveCount(24);
+    await expect(page.locator("#lab-compare")).toContainText("23.03 ms");
+    expect(await clippedElements(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
   test("playground, WebMCP tools and SEO metadata work", async ({ page }) => {
     const problems = watchProblems(page);
 

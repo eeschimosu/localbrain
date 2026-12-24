@@ -23,7 +23,9 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
         },
         {
-          command: "node --experimental-strip-types apps/explorer/src/server/index.ts",
+          // init keeps an existing vault, so this is safe to repeat and works on a clean checkout
+          command:
+            "PYTHONPATH=packages/engine/src python3 -m localbrain.cli init .cache/e2e-vault && node --experimental-strip-types apps/explorer/src/server/index.ts",
           cwd: "..",
           url: "http://127.0.0.1:4317/",
           env: { LOCALBRAIN_ROOT: ".cache/e2e-vault" },

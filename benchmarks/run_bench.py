@@ -37,6 +37,21 @@ QUERIES = [
 ]
 
 
+def note_markdown(i: int, num_docs: int) -> str:
+    """Synthetic note `i` of a `num_docs` corpus. Mirrored by benchNote() in apps/web/src/data/searchLab.ts."""
+    topic = TOPICS[i % len(TOPICS)]
+    title = f"Engineering Note {i:04d} on {topic[0].title()} {topic[1].upper()}"
+    return (
+        f"---\ntitle: {title}\ntype: wiki\nstatus: active\nupdated: 2026-12-{(i % 28) + 1:02d}\n"
+        f"valid_from: 2026-12-01\ntags: [{', '.join(topic[:4])}]\n"
+        f"description: Operational guidance for {topic[0]} {topic[1]} and {topic[2]} in service #{i}.\n---\n\n"
+        f"# {title}\n\n"
+        f"Detailed architecture notes covering {', '.join(topic)}. "
+        f"When tuning {topic[0]} at scale, measure {topic[3]} and {topic[4]} latency before changing defaults. "
+        f"Cross-reference [[note-{(i + 1) % num_docs:04d}]] for rollout history.\n"
+    )
+
+
 def bench_scale(num_docs: int) -> dict:
     with tempfile.TemporaryDirectory(prefix=f"lb-bench-{num_docs}-") as tmp:
         root = Path(tmp) / "vault"
@@ -44,18 +59,7 @@ def bench_scale(num_docs: int) -> dict:
         (root / "brain.toml").write_text('[brain]\nname = "Bench"\n', encoding="utf-8")
 
         for i in range(num_docs):
-            topic = TOPICS[i % len(TOPICS)]
-            title = f"Engineering Note {i:04d} on {topic[0].title()} {topic[1].upper()}"
-            body = (
-                f"---\ntitle: {title}\ntype: wiki\nstatus: active\nupdated: 2026-12-{(i % 28) + 1:02d}\n"
-                f"valid_from: 2026-12-01\ntags: [{', '.join(topic[:4])}]\n"
-                f"description: Operational guidance for {topic[0]} {topic[1]} and {topic[2]} in service #{i}.\n---\n\n"
-                f"# {title}\n\n"
-                f"Detailed architecture notes covering {', '.join(topic)}. "
-                f"When tuning {topic[0]} at scale, measure {topic[3]} and {topic[4]} latency before changing defaults. "
-                f"Cross-reference [[note-{(i + 1) % num_docs:04d}]] for rollout history.\n"
-            )
-            (root / "wiki" / f"note-{i:04d}.md").write_text(body, encoding="utf-8")
+            (root / "wiki" / f"note-{i:04d}.md").write_text(note_markdown(i, num_docs), encoding="utf-8")
 
         cfg = load_config(root)
         embedder = HashedDenseEmbedder()

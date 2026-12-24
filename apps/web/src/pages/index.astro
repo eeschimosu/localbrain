@@ -1,6 +1,8 @@
 ---
 import { SITE_URL } from "../config/site";
 import DiffRows from "../components/DiffRows.astro";
+import HeroPlate from "../components/HeroPlate.astro";
+import SearchLab from "../components/SearchLab.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { ENGINE_SNAPSHOT_DATA } from "../data/demoCorpus";
 import { buildHarness, HARNESSES } from "../data/harnessConfig";
@@ -228,6 +230,7 @@ const jsonLd = {
           </figcaption>
         </figure>
       </div>
+      <HeroPlate />
     </section>
 
     <section id="workbench" aria-labelledby="workbench-title">
@@ -713,6 +716,8 @@ const jsonLd = {
             rel="noreferrer">benchmarks/run_bench.py</a
           >.
         </p>
+
+        <SearchLab recorded={BENCH.map((b) => ({ notes: Number(b.notes.replace(",", "")), p50: b.p50 }))} />
       </div>
     </section>
 

@@ -1,0 +1,252 @@
+---
+interface Props {
+  /** Engine medians from benchmarks/run_bench.py, shown next to the visitor's own run. */
+  recorded: Array<{ notes: number; p50: number }>;
+}
+const { recorded } = Astro.props;
+const PRESETS = ["typscript toolchan", "embeding vectr", "secret scanning", "git sync conflicts"];
+---
+
+<div class="lab" id="search-lab">
+  <section class="lab__pane" aria-labelledby="lab-why-title">
+    <h3 class="lab__title" id="lab-why-title">See why a note ranks</h3>
+    <p class="lab__text">
+      Type badly. Keywords need a matching word, while the default vectors compare fragments, so a typo can still land.
+      They don't know synonyms.
+    </p>
+    <input
+      type="search"
+      class="wb-input lab__input"
+      id="lab-query"
+      value={PRESETS[0]}
+      maxlength="200"
+      aria-label="Search the sample vault with keywords and vectors"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+    />
+    <div class="lab__presets" id="lab-presets">
+      {
+        PRESETS.map((q) => (
+          <button type="button" class="wb-preset" data-lab-q={q}>
+            {q}
+          </button>
+        ))
+      }
+    </div>
+    <p class="lab__verdict" id="lab-verdict" role="status"></p>
+    <ol class="lab__hits" id="lab-hits"></ol>
+    <p class="lab__key"><span class="lab__key-tick" aria-hidden="true"></span>Vectors count from a cosine of 0.18</p>
+  </section>
+
+  <section class="lab__pane" aria-labelledby="lab-speed-title">
+    <h3 class="lab__title" id="lab-speed-title">Time it on your device</h3>
+    <p class="lab__text">
+      The benchmark's own notes and 24 queries, searched by a JavaScript port of the ranking code in this tab.
+    </p>
+    <div class="lab__controls">
+      <div class="seg" role="group" aria-label="Vault size" id="lab-size">
+        {
+          recorded.map((r, i) => (
+            <button type="button" data-notes={r.notes} data-p50={r.p50} aria-pressed={i === 0 ? "true" : "false"}>
+              {r.notes.toLocaleString("en-US")} notes
+            </button>
+          ))
+        }
+      </div>
+      <button type="button" class="btn" id="lab-run">Run 24 queries</button>
+    </div>
+
+    <div class="strip" id="lab-strip">
+      <div class="strip__head" aria-hidden="true"><span>p50</span><span>p95</span></div>
+      {
+        (
+          [
+            ["hybrid", "Hybrid"],
+            ["keywords", "Keywords"],
+          ] as const
+        ).map(([key, label]) => (
+          <div class={`strip__row strip__row--${key}`} data-strip={key}>
+            <span class="strip__label">{label}</span>
+            <div class="strip__plot" />
+            <span class="strip__num" data-stat="p50" aria-label={`${label} p50`}>
+              –
+            </span>
+            <span class="strip__num" data-stat="p95" aria-label={`${label} p95`}>
+              –
+            </span>
+          </div>
+        ))
+      }
+      <div class="strip__axis" id="lab-axis" aria-hidden="true"></div>
+    </div>
+    <p class="strip__readout" id="lab-readout" role="status">Not run yet.</p>
+    <p class="lab__text" id="lab-compare"></p>
+  </section>
+</div>
+
+<script>
+  import type { LabBenchResult } from "../data/labBench.worker";
+  import { BENCH_QUERIES, buildLabIndex, MIN_COSINE, percentiles, searchLab } from "../data/searchLab";
+  import { VAULT_NOTES } from "../data/vaultNotes";
+
+  const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const make = (tag: string, className: string, text = "") => {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+
+  // Why a note ranks
+  const queryInput = el<HTMLInputElement>("lab-query");
+  const verdict = el("lab-verdict");
+  const hitList = el("lab-hits");
+  const sample = buildLabIndex(Object.entries(VAULT_NOTES).map(([path, text]) => ({ path, text })));
+  const SHOWN = 3;
+  const plural = (n: number) => `${n} ${n === 1 ? "note" : "notes"}`;
+
+  function renderHits() {
+    const query = queryInput.value;
+    const hits = searchLab(sample, query, true, sample.docs.length);
+    const byKeyword = hits.filter((h) => h.keywordRank !== null).length;
+    const byVector = hits.filter((h) => (h.cosine ?? 0) >= MIN_COSINE).length;
+    verdict.textContent = !query.trim()
+      ? "Type something to search 11 sample notes."
+      : hits.length === 0
+        ? "No match from keywords or vectors."
+        : `Keywords matched ${byKeyword ? plural(byKeyword) : "nothing"}. Vectors matched ${byVector ? plural(byVector) : "nothing"}.${hits.length > SHOWN ? ` Top ${SHOWN}:` : ""}`;
+
+    hitList.replaceChildren(
+      ...hits.slice(0, SHOWN).map((hit) => {
+        const cosine = hit.cosine ?? 0;
+        const counts = cosine >= MIN_COSINE;
+        const row = make("li", "lab__hit");
+        const reasons = [
+          hit.keywordRank ? `keyword #${hit.keywordRank}` : "",
+          hit.arms.includes("successor") ? "replaces a match" : "",
+          hit.supersededBy ? "superseded" : "",
+        ].filter(Boolean);
+        const bar = make("div", "lab__bar");
+        const fill = make("div", counts ? "lab__fill" : "lab__fill lab__fill--weak");
+        fill.style.width = `${Math.max(0, cosine) * 100}%`;
+        bar.append(fill);
+        bar.setAttribute("aria-hidden", "true");
+        row.append(
+          make("span", hit.supersededBy ? "lab__name lab__name--old" : "lab__name", hit.title),
+          make("span", "lab__why", reasons.join(", ") || "vectors only"),
+          bar,
+          make("span", "lab__cos", `cosine ${cosine.toFixed(2)}`),
+        );
+        return row;
+      }),
+    );
+  }
+
+  queryInput.addEventListener("input", renderHits);
+  el("lab-presets").addEventListener("click", (e) => {
+    const q = (e.target as HTMLElement).closest<HTMLElement>("[data-lab-q]")?.dataset.labQ;
+    if (!q) return;
+    queryInput.value = q;
+    renderHits();
+  });
+  renderHits();
+
+  // Time it here
+  const runBtn = el<HTMLButtonElement>("lab-run");
+  const sizes = el("lab-size");
+  const strip = el("lab-strip");
+  const axis = el("lab-axis");
+  const readout = el("lab-readout");
+  const compare = el("lab-compare");
+  const ms = (n: number) => `${n.toFixed(2)} ms`;
+  const selected = () => sizes.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!;
+  let worker: Worker | null = null;
+  let summary = "Not run yet.";
+
+  function renderCompare() {
+    compare.textContent = `The real engine's recorded median is ${ms(Number(selected().dataset.p50))}. It also opens SQLite and reads each matching file from disk, so the two aren't directly comparable.`;
+  }
+
+  /** A round axis limit just above the slowest query. */
+  function axisMax(value: number): number {
+    const step = 10 ** Math.floor(Math.log10(value));
+    return [1, 2, 4, 5, 10].map((n) => n * step).find((n) => n >= value) ?? value;
+  }
+
+  function renderRun(result: LabBenchResult) {
+    const max = axisMax(Math.max(0.01, ...result.hybrid, ...result.keywords));
+    for (const key of ["hybrid", "keywords"] as const) {
+      const row = strip.querySelector<HTMLElement>(`[data-strip="${key}"]`)!;
+      const { p50, p95 } = percentiles(result[key]);
+      const median = make("div", "strip__median");
+      median.style.left = `${(p50 / max) * 100}%`;
+      row.querySelector(".strip__plot")!.replaceChildren(
+        median,
+        ...result[key].map((value, i) => {
+          const dot = make("div", "strip__dot");
+          dot.style.left = `${(value / max) * 100}%`;
+          dot.style.top = `${22 + (i % 3) * 28}%`; // one lane per pass, so equal timings stay visible
+          dot.dataset.label = `${BENCH_QUERIES[i % BENCH_QUERIES.length]}: ${ms(value)}`;
+          return dot;
+        }),
+      );
+      row.querySelector('[data-stat="p50"]')!.textContent = p50.toFixed(2);
+      row.querySelector('[data-stat="p95"]')!.textContent = p95.toFixed(2);
+    }
+    axis.replaceChildren(
+      ...[0, max / 2, max].map((tick) => make("span", "", tick === 0 ? "0" : `${Number(tick.toPrecision(2))} ms`)),
+    );
+    summary = `Indexed ${plural(result.notes)} in ${Math.round(result.buildMs)} ms. Each dot is one query.`;
+    readout.textContent = summary;
+  }
+
+  function finish() {
+    worker?.terminate();
+    worker = null;
+    runBtn.disabled = false;
+  }
+
+  function run() {
+    worker?.terminate();
+    worker = new Worker(new URL("../data/labBench.worker.ts", import.meta.url), { type: "module" });
+    runBtn.disabled = true;
+    readout.textContent = "Running…";
+    worker.addEventListener("message", (e: MessageEvent<LabBenchResult>) => {
+      renderRun(e.data);
+      finish();
+    });
+    worker.addEventListener("error", () => {
+      readout.textContent = "This browser could not start the benchmark worker.";
+      finish();
+    });
+    worker.postMessage(Number(selected().dataset.notes));
+  }
+
+  runBtn.addEventListener("click", run);
+  sizes.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-notes]");
+    if (!btn) return;
+    sizes.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    renderCompare();
+    run();
+  });
+  strip.addEventListener("pointerover", (e) => {
+    const label = (e.target as HTMLElement).dataset.label;
+    if (label) readout.textContent = label;
+  });
+  strip.addEventListener("pointerleave", () => {
+    if (!worker) readout.textContent = summary;
+  });
+  renderCompare();
+
+  // The first, small run starts by itself once the card is on screen
+  new IntersectionObserver(
+    (entries, observer) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (!worker && summary === "Not run yet.") run();
+    },
+    { threshold: 0.3 },
+  ).observe(strip);
+</script>

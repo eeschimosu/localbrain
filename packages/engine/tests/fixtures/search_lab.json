@@ -1,0 +1,1167 @@
+{
+  "recorded_from": "packages/engine/src/localbrain/index.py",
+  "bench_note_7_of_100": "---\ntitle: Engineering Note 0007 on Onnx QUANTIZATION\ntype: wiki\nstatus: active\nupdated: 2026-12-08\nvalid_from: 2026-12-01\ntags: [onnx, quantization, embeddings, cosine]\ndescription: Operational guidance for onnx quantization and embeddings in service #7.\n---\n\n# Engineering Note 0007 on Onnx QUANTIZATION\n\nDetailed architecture notes covering onnx, quantization, embeddings, cosine, tokenizer, inference, bge. When tuning onnx at scale, measure cosine and tokenizer latency before changing defaults. Cross-reference [[note-0008]] for rollout history.\n",
+  "sample": [
+    {
+      "query": "hosted vector database",
+      "hybrid": [
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "score": 0.07432,
+          "arms": [
+            "bm25",
+            "successor"
+          ]
+        },
+        {
+          "path": "wiki/decisions/adr-001-cloud-vector-db.md",
+          "score": 0.06147,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "score": 0.04993,
+          "arms": [
+            "bm25",
+            "successor"
+          ]
+        },
+        {
+          "path": "wiki/decisions/adr-001-cloud-vector-db.md",
+          "score": 0.04074,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "cosine": {
+        "wiki/architecture/conflict-free-git-sync.md": -0.04922,
+        "wiki/architecture/storage-engine.md": -0.02735,
+        "wiki/decisions/adr-001-cloud-vector-db.md": 0.52627,
+        "wiki/decisions/adr-002-local-sqlite-hybrid.md": 0.17101
+      }
+    },
+    {
+      "query": "embeding vectr",
+      "hybrid": [
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "score": 0.02639,
+          "arms": [
+            "successor"
+          ]
+        },
+        {
+          "path": "wiki/decisions/adr-001-cloud-vector-db.md",
+          "score": 0.02073,
+          "arms": [
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [],
+      "cosine": {
+        "wiki/decisions/adr-001-cloud-vector-db.md": 0.19059,
+        "wiki/decisions/adr-002-local-sqlite-hybrid.md": 0.00287
+      }
+    },
+    {
+      "query": "conflicting merges",
+      "hybrid": [
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "cosine": {
+        "wiki/architecture/conflict-free-git-sync.md": 0.06962,
+        "wiki/architecture/storage-engine.md": 0.06504
+      }
+    },
+    {
+      "query": "leaked credentials scanning",
+      "hybrid": [
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/security/mcp-security-boundaries.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/security/mcp-security-boundaries.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "cosine": {
+        "wiki/architecture/conflict-free-git-sync.md": 0.05379,
+        "wiki/security/mcp-security-boundaries.md": 0.11143,
+        "wiki/security/secret-scanning-guard.md": 0.12081
+      }
+    },
+    {
+      "query": "gitleaks secret",
+      "hybrid": [
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "score": 0.05732,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "cosine": {
+        "wiki/architecture/conflict-free-git-sync.md": 0.04081,
+        "wiki/security/secret-scanning-guard.md": 0.3677
+      }
+    },
+    {
+      "query": "merge-lines sync",
+      "hybrid": [
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.05732,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/guides/deployment-targets.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/architecture/conflict-free-git-sync.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/architecture/storage-engine.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/security/secret-scanning-guard.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/guides/deployment-targets.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/decisions/adr-002-local-sqlite-hybrid.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "cosine": {
+        "memory/tasks/macos-menubar-companion.md": 0.06359,
+        "wiki/architecture/conflict-free-git-sync.md": 0.39037,
+        "wiki/architecture/storage-engine.md": 0.06465,
+        "wiki/decisions/adr-002-local-sqlite-hybrid.md": -0.04561,
+        "wiki/guides/deployment-targets.md": -0.07522,
+        "wiki/security/secret-scanning-guard.md": 0.10378
+      }
+    },
+    {
+      "query": "swiftui menubar",
+      "hybrid": [
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "memory/tasks/macos-menubar-companion.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "cosine": {
+        "memory/tasks/macos-menubar-companion.md": 0.10083
+      }
+    },
+    {
+      "query": "how do I connect codex",
+      "hybrid": [
+        {
+          "path": "wiki/guides/harness-setup.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/guides/harness-setup.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ],
+      "cosine": {
+        "wiki/guides/harness-setup.md": 0.14941
+      }
+    },
+    {
+      "query": "zebra xylophone",
+      "hybrid": [],
+      "bm25": [],
+      "cosine": {}
+    }
+  ],
+  "bench_100": [
+    {
+      "query": "sqlite fts5 wal checkpoint tuning",
+      "hybrid": [
+        {
+          "path": "wiki/note-0008.md",
+          "score": 0.0554,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0000.md",
+          "score": 0.05515,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0032.md",
+          "score": 0.05273,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0016.md",
+          "score": 0.05267,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0024.md",
+          "score": 0.05242,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0056.md",
+          "score": 0.05193,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0000.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0008.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0016.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0024.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0032.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0040.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "cloudflare workers d1 wrangler deployment",
+      "hybrid": [
+        {
+          "path": "wiki/note-0003.md",
+          "score": 0.05674,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0011.md",
+          "score": 0.05437,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0027.md",
+          "score": 0.05341,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0019.md",
+          "score": 0.051,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0083.md",
+          "score": 0.05086,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0067.md",
+          "score": 0.05081,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0003.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0011.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0019.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0027.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0035.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0043.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "gitleaks pre-push secret scanning symlinks",
+      "hybrid": [
+        {
+          "path": "wiki/note-0021.md",
+          "score": 0.05412,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0053.md",
+          "score": 0.05311,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0005.md",
+          "score": 0.05293,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0037.md",
+          "score": 0.05222,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0013.md",
+          "score": 0.05175,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0029.md",
+          "score": 0.05152,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0005.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0013.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0021.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0029.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0037.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0045.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "swiftui menubar actors concurrency",
+      "hybrid": [
+        {
+          "path": "wiki/note-0004.md",
+          "score": 0.05467,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0036.md",
+          "score": 0.05381,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0028.md",
+          "score": 0.05341,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0060.md",
+          "score": 0.05252,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0012.md",
+          "score": 0.05137,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0020.md",
+          "score": 0.051,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0004.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0012.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0020.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0028.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0036.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0044.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "git merge-driver worktrees conflict free",
+      "hybrid": [
+        {
+          "path": "wiki/note-0022.md",
+          "score": 0.05579,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0006.md",
+          "score": 0.0542,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0030.md",
+          "score": 0.05394,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0038.md",
+          "score": 0.05381,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0014.md",
+          "score": 0.05298,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0062.md",
+          "score": 0.05085,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0006.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0014.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0022.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0030.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0038.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0046.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "onnx quantized bge embeddings cosine",
+      "hybrid": [
+        {
+          "path": "wiki/note-0007.md",
+          "score": 0.05732,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0031.md",
+          "score": 0.05449,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0039.md",
+          "score": 0.05273,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0047.md",
+          "score": 0.0526,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0015.md",
+          "score": 0.05175,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0023.md",
+          "score": 0.0514,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0007.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0015.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0023.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0031.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0039.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0047.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "postgres vacuum btree replication",
+      "hybrid": [
+        {
+          "path": "wiki/note-0002.md",
+          "score": 0.0542,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0010.md",
+          "score": 0.05388,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0034.md",
+          "score": 0.05381,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0018.md",
+          "score": 0.05362,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0058.md",
+          "score": 0.05252,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0066.md",
+          "score": 0.05081,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0002.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0010.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0018.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0026.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0034.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0042.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    },
+    {
+      "query": "envoy mtls grpc ingress loadbalancer",
+      "hybrid": [
+        {
+          "path": "wiki/note-0001.md",
+          "score": 0.05618,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0033.md",
+          "score": 0.05439,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0017.md",
+          "score": 0.05412,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0041.md",
+          "score": 0.05316,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0009.md",
+          "score": 0.05298,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        },
+        {
+          "path": "wiki/note-0025.md",
+          "score": 0.05068,
+          "arms": [
+            "bm25",
+            "vec"
+          ]
+        }
+      ],
+      "bm25": [
+        {
+          "path": "wiki/note-0001.md",
+          "score": 0.03293,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0009.md",
+          "score": 0.03214,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0017.md",
+          "score": 0.0314,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0025.md",
+          "score": 0.03068,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0033.md",
+          "score": 0.03,
+          "arms": [
+            "bm25"
+          ]
+        },
+        {
+          "path": "wiki/note-0041.md",
+          "score": 0.02935,
+          "arms": [
+            "bm25"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+---
+// One picture per theme. The hidden one is display:none and lazy, so browsers never download it.
+const THEMES = ["light", "dark"] as const;
+const alt =
+  "A machined metal box packed with index cards. One card with an orange edge stands above a worn grey card, and woven cables run from the back of the box.";
+---
+
+<figure class="container plate">
+  <div class="plate__frame">
+    {
+      THEMES.map((theme) => (
+        <picture class={`plate__img plate__img--${theme}`}>
+          <source media="(max-width: 640px)" srcset={`/hero-${theme}-mobile.webp`} width="900" height="720" />
+          <img
+            src={`/hero-${theme}.webp`}
+            srcset={`/hero-${theme}.webp 1280w, /hero-${theme}-2000.webp 2000w`}
+            sizes="(max-width: 1300px) 100vw, 1240px"
+            width="1280"
+            height="543"
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+          />
+        </picture>
+      ))
+    }
+  </div>
+  <figcaption>
+    The orange card is the decision that counts today. The grey one is what it replaced, still on file.
+  </figcaption>
+</figure>

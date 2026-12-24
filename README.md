@@ -7,6 +7,11 @@
 [![MCP JSON-RPC 2.0](https://img.shields.io/badge/MCP-JSON--RPC%202.0-orange.svg)](docs/ARCHITECTURE.md)
 [![Live Demo](https://img.shields.io/badge/Demo-localbrain.iglustar.io-black.svg)](https://localbrain.iglustar.io)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/hero-dark.webp">
+  <img src="apps/web/public/hero-light.webp" width="1280" height="543" alt="A machined metal box packed with index cards. One card with an orange edge stands above a worn grey card, and woven cables run from the back of the box.">
+</picture>
+
 Plain Markdown in your own git repository is the sole source of truth—no hosted vector database, no cloud lock-in, and zero third-party data uploads. On every machine, LocalBrain builds a disposable SQLite WAL index outside git (`~/.cache/localbrain/`) combining **SQLite FTS5 BM25** with **local embeddings** (optional quantized ONNX `bge-small-en-v1.5` over a Unix socket daemon, or a zero-dependency `hashed-256` vector fallback fused via Reciprocal Rank Fusion), serves a **JSON-RPC 2.0 MCP server** (stdio and Streamable HTTP) with supersession-aware recall and `--as-of` time-travel, merges concurrent multi-machine edits via a line-level 3-way git driver (`merge=lines`), and runs **gitleaks + built-in secret rules** before every proposal or push.
 
 - **Interactive Live Demo & Docs:** [localbrain.iglustar.io](https://localbrain.iglustar.io)
@@ -118,6 +123,8 @@ Measured locally with `pnpm bench` ([`benchmarks/run_bench.py`](benchmarks/run_b
 | 100 notes | **4.30 ms** | 6.30 ms | 2.76 ms | 68.9 ms | PASS |
 | 500 notes | **12.55 ms** | 18.46 ms | 5.16 ms | 317 ms | PASS |
 | 1,000 notes | **23.03 ms** | 33.09 ms | 7.93 ms | 734 ms | PASS |
+
+The [benchmark section of the site](https://localbrain.iglustar.io/#benchmarks) also runs the same notes and queries in your browser. It uses a JavaScript port of the ranking code, checked against golden results from the Python engine, so its timings are not engine timings.
 
 Reproduce on your own hardware:
 
