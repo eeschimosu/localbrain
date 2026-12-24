@@ -146,6 +146,35 @@ test.describe("LocalBrain landing page", () => {
     }
   });
 
+  test("demo video waits for play and ships as a faststart MP4 with sound", async ({
+    page,
+    request,
+  }) => {
+    const problems = watchProblems(page);
+    const media: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().endsWith(".mp4")) media.push(req.url());
+    });
+    await page.goto(WEB_URL, { waitUntil: "networkidle" });
+    const video = page.locator("#demo video");
+    await video.scrollIntoViewIfNeeded();
+    await expect(video).toBeVisible();
+    await expect(video).toHaveAttribute("controls", "");
+    expect(await video.evaluate((el: HTMLVideoElement) => el.autoplay)).toBe(false);
+    expect(media).toEqual([]);
+
+    const poster = await request.get(`${WEB_URL}${await video.getAttribute("poster")}`);
+    expect(poster.headers()["content-type"]).toBe("image/webp");
+    const src = await video.locator("source").getAttribute("src");
+    const res = await request.get(`${WEB_URL}${src}`);
+    expect(res.headers()["content-type"]).toBe("video/mp4");
+    const mp4 = await res.body();
+    expect(mp4.byteLength).toBeLessThan(5 * 1024 * 1024);
+    expect(mp4.indexOf("moov")).toBeLessThan(mp4.indexOf("mdat"));
+    expect(mp4.includes("avc1") && mp4.includes("mp4a")).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
   test("search lab explains ranking and benchmarks in the tab", async ({ page }) => {
     const problems = watchProblems(page);
     await page.goto(WEB_URL, { waitUntil: "networkidle" });

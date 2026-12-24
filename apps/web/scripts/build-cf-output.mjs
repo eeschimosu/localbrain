@@ -57,6 +57,7 @@ writeFileSync(
           "/robots.txt",
           "/sitemap.xml",
           "/llms.txt",
+          "/samples/*",
         ],
       },
       manifest: {

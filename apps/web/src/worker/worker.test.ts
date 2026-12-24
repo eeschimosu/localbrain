@@ -301,4 +301,54 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     );
     expect(longRest.status).toBe(400);
   });
+
+  it("answers byte-range requests for the demo video so Safari can play it", async () => {
+    const seen: (string | null)[] = [];
+    const env = {
+      ASSETS: {
+        fetch: async (req: Request) => {
+          seen.push(req.headers.get("Range"));
+          return new Response("0123456789", {
+            headers: { "Content-Type": "video/mp4", ETag: '"v1"', "X-Frame-Options": "DENY" },
+          });
+        },
+      },
+    };
+    const get = (headers: Record<string, string>, path = "/samples/demo.mp4") =>
+      handleWorkerRequest(new Request(`https://localbrain.iglustar.io${path}`, { headers }), env);
+
+    for (const [range, contentRange, body] of [
+      ["bytes=0-1", "bytes 0-1/10", "01"],
+      ["bytes=7-", "bytes 7-9/10", "789"],
+      ["bytes=-3", "bytes 7-9/10", "789"],
+      ["bytes=8-99", "bytes 8-9/10", "89"],
+    ] as const) {
+      const res = await get({ Range: range });
+      expect(res.status, range).toBe(206);
+      expect(res.headers.get("content-range")).toBe(contentRange);
+      expect(res.headers.get("content-length")).toBe(String(body.length));
+      expect(res.headers.get("content-type")).toBe("video/mp4");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+      expect(await res.text()).toBe(body);
+    }
+    expect(seen).toEqual([null, null, null, null]);
+
+    const past = await get({ Range: "bytes=10-" });
+    expect(past.status).toBe(416);
+    expect(past.headers.get("content-range")).toBe("bytes */10");
+
+    const ignored: Record<string, string>[] = [
+      {},
+      { Range: "bytes=5-2" },
+      { Range: "bytes=0-1,4-5" },
+      { Range: "bytes=0-1", "If-Range": '"old"' },
+    ];
+    for (const headers of ignored) {
+      const res = await get(headers);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("accept-ranges")).toBe("bytes");
+      expect(await res.text()).toBe("0123456789");
+    }
+    expect((await get({ Range: "bytes=0-1" }, "/samples/demo-poster.webp")).status).toBe(200);
+  });
 });

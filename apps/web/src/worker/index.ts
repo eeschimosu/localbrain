@@ -170,6 +170,46 @@ When visited in a WebMCP-enabled browser (\`navigator.modelContext.registerTool\
 `;
 }
 
+/** Static assets answer Range requests with a full 200, and Safari will not play video without a 206. */
+async function serveMedia(
+  request: Request,
+  assets: NonNullable<WorkerEnv["ASSETS"]>,
+): Promise<Response> {
+  const upstreamHeaders = new Headers(request.headers);
+  upstreamHeaders.delete("Range");
+  upstreamHeaders.delete("If-Range");
+  const res = await assets.fetch(
+    new Request(request.url, { method: request.method, headers: upstreamHeaders }),
+  );
+  if (res.status !== 200) return res;
+
+  const headers = new Headers(res.headers);
+  headers.set("Accept-Ranges", "bytes");
+  const [, from = "", to = ""] =
+    /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range")?.trim() ?? "") ?? [];
+  const ifRange = request.headers.get("If-Range");
+  const ignored =
+    request.method !== "GET" ||
+    (!from && !to) ||
+    (from !== "" && to !== "" && Number(to) < Number(from)) ||
+    (ifRange !== null && ifRange !== res.headers.get("ETag"));
+  if (ignored) return new Response(res.body, { status: 200, headers });
+
+  const body = await res.arrayBuffer();
+  const size = body.byteLength;
+  // "bytes=-500" asks for the last 500 bytes
+  const start = from ? Number(from) : Math.max(0, size - Number(to));
+  const end = from && to ? Math.min(Number(to), size - 1) : size - 1;
+  if (start >= size) {
+    headers.set("Content-Range", `bytes */${size}`);
+    headers.delete("Content-Length");
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  headers.set("Content-Length", String(end - start + 1));
+  return new Response(body.slice(start, end + 1), { status: 206, headers });
+}
+
 export async function handleWorkerRequest(
   request: Request,
   env: WorkerEnv,
@@ -393,6 +433,9 @@ export async function handleWorkerRequest(
   }
 
   if (env.ASSETS) {
+    if (isRead && path.startsWith("/samples/") && path.endsWith(".mp4")) {
+      return serveMedia(request, env.ASSETS);
+    }
     return env.ASSETS.fetch(request);
   }
   return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });

@@ -1,0 +1,27 @@
+---
+// Nothing but the poster loads until the visitor presses play. The clip has sound, so it never autoplays.
+---
+
+<section class="demo" id="demo" aria-labelledby="demo-title">
+  <figure class="container">
+    <h2 class="wb-heading" id="demo-title">Watch: one search, start to finish (15&nbsp;s)</h2>
+    <video
+      class="demo__video"
+      controls
+      playsinline
+      preload="none"
+      width="1920"
+      height="1080"
+      poster="/samples/demo-poster.webp"
+      aria-labelledby="demo-title"
+      aria-describedby="demo-caption"
+    >
+      <source src="/samples/demo.mp4" type="video/mp4" />
+      <a href="/samples/demo.mp4">Download the demo video (MP4)</a>
+    </video>
+    <figcaption id="demo-caption">
+      Real command output from the sample vault. A search for the hosted vector database returns the current decision
+      first and marks the old one as superseded. The same search as of 1 September returns only the old one.
+    </figcaption>
+  </figure>
+</section>

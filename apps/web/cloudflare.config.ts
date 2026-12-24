@@ -21,6 +21,7 @@ export default {
         "/robots.txt",
         "/sitemap.xml",
         "/llms.txt",
+        "/samples/*",
       ],
     },
   },

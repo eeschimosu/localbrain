@@ -16,6 +16,7 @@ All launch copy uses these facts. If one changes, change it here first.
 | Read-only demo MCP | `POST https://localbrain.iglustar.io/mcp` |
 | Discovery | `/.well-known/mcp.json`, `/openapi.json` (OpenAPI 3.1), `/llms.txt` |
 | Social card | `https://localbrain.iglustar.io/og-card.webp` (1200×630, with a PNG copy at `/og-card.png`). Rebuild with `node scripts/render-og-card.mjs` |
+| Demo video | `https://localbrain.iglustar.io/samples/demo.mp4` (15 s, 1920×1080, with sound). Rebuild with `node scripts/render-launch-media.mjs` |
 | Runtime | Python 3.12+, no required dependencies, macOS and Linux |
 | Install (uv) | `uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain` |
 | Install (Nix) | `nix profile install github:eeschimosu/localbrain && localbrain init ~/brain` |
@@ -144,14 +145,15 @@ It's a command-line tool for macOS and Linux, and it needs Python 3.12+. The pla
 Which agent would you connect first?
 ```
 
-**Shot list** (1270×760, real captures only):
+**Gallery** (1270×760 WebP, real captures only, in [`launch-gallery/`](launch-gallery/README.md)):
 
-1. Terminal: `localbrain --root ~/brain search "hosted vector database"`. ADR-002 is first; ADR-001 shows `[SUPERSEDED by …]`. Caption: "The current decision comes first."
-2. The same search with `--as-of 2026-09-01`, returning only ADR-001. Caption: "See what was true in September."
-3. Split terminal: `merge=union` output with `old-rule` still present, `merge=lines` output without it. Caption: "Deleted lines stay deleted."
-4. Terminal: `localbrain propose` refused with `gitleaks-allow-bypass@L12`. Caption: "Agents can't switch off the scanner."
-5. Local Explorer at `127.0.0.1:4317`, showing the link graph for the sample vault. Caption: "Browse the same files your agents read."
-6. Site playground in light mode. Caption: "Try it without installing."
+1. `01-current-decision-first.webp`: `localbrain --root ~/brain search "hosted vector database" --k 2`. ADR-002 is first; ADR-001 shows `[SUPERSEDED by …]`. Caption: "The current decision comes first."
+2. `02-time-travel.webp`: the same search with `--as-of 2026-09-01`, returning only ADR-001. Caption: "See what was true in September."
+3. `03-deleted-lines-stay-deleted.webp`: `union` output with `old-deploy.sh` still present, `merge=lines` output without it. Caption: "Deleted lines stay deleted."
+4. `04-secret-guard.webp`: `localbrain propose` refused with `gitleaks-allow-bypass@L12`. Caption: "Agents can't switch off the scanner."
+5. `05-explorer.webp`: the local Explorer's link graph for the sample vault. Caption: "Browse the files your agents read."
+
+Still to capture, if wanted: the site playground in light mode. Caption: "Try it without installing."
 
 ## 5. Reddit
 

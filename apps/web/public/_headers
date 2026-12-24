@@ -17,3 +17,6 @@
 
 /*.webp
   Cache-Control: public, max-age=86400
+
+/samples/*.mp4
+  Cache-Control: public, max-age=86400

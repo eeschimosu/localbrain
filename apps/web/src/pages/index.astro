@@ -1,5 +1,6 @@
 ---
 import { SITE_URL } from "../config/site";
+import DemoVideo from "../components/DemoVideo.astro";
 import DiffRows from "../components/DiffRows.astro";
 import HeroPlate from "../components/HeroPlate.astro";
 import SearchLab from "../components/SearchLab.astro";
@@ -112,6 +113,16 @@ const jsonLd = {
           priceCurrency: "USD",
         },
       ],
+    },
+    {
+      "@type": "VideoObject",
+      name: "LocalBrain in 15 seconds",
+      description:
+        "A local search returns the current decision first, marks the one it replaced, then repeats the search as of an earlier date.",
+      thumbnailUrl: `${SITE_URL}/samples/demo-poster.webp`,
+      contentUrl: `${SITE_URL}/samples/demo.mp4`,
+      uploadDate: "2026-12-24T00:00:00Z",
+      duration: "PT15S",
     },
     {
       "@type": "FAQPage",
@@ -232,6 +243,8 @@ const jsonLd = {
       </div>
       <HeroPlate />
     </section>
+
+    <DemoVideo />
 
     <section id="workbench" aria-labelledby="workbench-title">
       <div class="container">
