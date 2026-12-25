@@ -1,7 +1,4 @@
 ---
-import "@fontsource-variable/space-grotesk";
-import "@fontsource/jetbrains-mono/latin-400.css";
-import "@fontsource/jetbrains-mono/latin-600.css";
 import { SITE_URL } from "../config/site";
 
 interface Props {
@@ -19,7 +16,7 @@ const { title, description, canonical, jsonLd } = Astro.props;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f7f6f2" />
+    <meta name="theme-color" content="#faf9f5" />
     <script is:inline>
       // Runs before first paint. Light unless the visitor chose dark here; the OS setting is ignored on purpose.
       (function () {
@@ -28,7 +25,7 @@ const { title, description, canonical, jsonLd } = Astro.props;
         try {
           if (localStorage.getItem("localbrain-theme") === "dark") {
             root.dataset.theme = "dark";
-            document.querySelector('meta[name="theme-color"]').content = "#0e1116";
+            document.querySelector('meta[name="theme-color"]').content = "#211813";
           }
         } catch (e) {}
       })();
@@ -57,6 +54,8 @@ const { title, description, canonical, jsonLd } = Astro.props;
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={`${SITE_URL}/og-card.webp`} />
+    <link rel="preload" href="/fonts/bricolage-var.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>

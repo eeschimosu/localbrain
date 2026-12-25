@@ -1,58 +1,41 @@
+@import "./sienna-suite.css";
+
 /* Light is the default theme. Dark applies only when the visitor picks it (html[data-theme="dark"]). */
 :root {
   color-scheme: light;
-  --ground: #f7f6f2;
-  --surface: #ffffff;
-  --sunken: #eeede7;
-  --seg-on: #ffffff;
-  --line: #d4d2c8;
-  --line-strong: #8c897d;
-  --ink: #0e1116;
-  --ink-2: #4b5260;
-  --ink-3: #646b78;
-  --accent: #e8471e;
-  --accent-text: #b5330d;
-  --accent-tint: #fdeee8;
-  --button: #c93a12;
-  --button-hover: #a92e0c;
-  --on-button: #ffffff;
-  --add: #0a7356;
-  --add-tint: #e4f4ec;
-  --del: #a8300d;
-  --del-tint: #fdebe4;
-  --shadow: 0 1px 2px rgb(14 17 22 / 0.05), 0 18px 40px -24px rgb(14 17 22 / 0.28);
+  --ground: var(--suite-ground);
+  --surface: var(--suite-raised);
+  --sunken: var(--suite-sunken);
+  --seg-on: var(--suite-raised);
+  --line: var(--suite-line);
+  --line-strong: var(--suite-line-strong);
+  --ink: var(--suite-ink);
+  --ink-2: var(--suite-ink-2);
+  --ink-3: var(--suite-ink-3);
+  --accent: var(--suite-accent);
+  --accent-text: var(--suite-action);
+  --accent-tint: var(--suite-tint);
+  --button: var(--suite-action);
+  --button-hover: var(--suite-action-hover);
+  --on-button: var(--suite-on-action);
+  --add: var(--suite-ok);
+  --add-tint: var(--suite-ok-tint);
+  --del: var(--suite-bad);
+  --del-tint: var(--suite-bad-tint);
+  --shadow: var(--suite-shadow);
 
-  --font-sans: "Space Grotesk Variable", "Space Grotesk", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--suite-font);
+  --font-mono: var(--suite-mono);
   --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --r-lg: 14px;
-  --r-md: 9px;
-  --r-sm: 6px;
-  --header-h: 64px;
+  --r-lg: var(--suite-r-card);
+  --r-md: var(--suite-r-control);
+  --r-sm: 8px;
+  --header-h: var(--suite-header-h);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0e1116;
-  --surface: #161b23;
-  --sunken: #0a0d11;
-  --seg-on: #2b3443;
-  --line: #2d3647;
-  --line-strong: #5c6882;
-  --ink: #f3f2ed;
-  --ink-2: #b1bac9;
-  --ink-3: #8d97a8;
-  --accent: #ff6b40;
-  --accent-text: #ff8a66;
-  --accent-tint: #2c1b18;
-  --button: #ff6b40;
-  --button-hover: #ff8a66;
-  --on-button: #14100e;
-  --add: #45c99c;
-  --add-tint: #11271f;
-  --del: #ff9374;
-  --del-tint: #2c1b18;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 40px -24px rgb(0 0 0 / 0.8);
+  --seg-on: #4b3a2e;
 }
 
 *,
@@ -75,7 +58,8 @@ html {
 
 body {
   font-family: var(--font-sans);
-  font-size: 17px;
+  font-size: var(--suite-body);
+  letter-spacing: -0.01em;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -155,9 +139,9 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  font-weight: 700;
-  font-size: 1.3rem;
-  letter-spacing: -0.03em;
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.035em;
 }
 
 .wordmark img {
@@ -187,11 +171,11 @@ p {
 .theme-toggle {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
 }
@@ -218,10 +202,10 @@ html:not(.js) .theme-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 0 1rem;
+  min-height: 44px;
+  padding: 0 1.25rem;
   border: 1px solid var(--button);
-  border-radius: var(--r-md);
+  border-radius: var(--suite-r-button);
   background: var(--button);
   color: var(--on-button);
   font-size: 0.95rem;
@@ -407,8 +391,8 @@ html:not(.js) .theme-toggle {
 }
 
 .hero-title {
-  font-size: clamp(2.9rem, 5.1vw, 4.6rem);
-  font-weight: 700;
+  font-size: var(--suite-h1);
+  font-weight: 800;
   line-height: 0.98;
   letter-spacing: -0.045em;
 }
@@ -1667,6 +1651,16 @@ html:not(.js) .theme-toggle {
   gap: 0.75rem 1.5rem;
 }
 
+.footer-links a,
+.wordmark {
+  min-height: 44px;
+  align-items: center;
+}
+
+.footer-links a {
+  display: inline-flex;
+}
+
 .footer-links a:hover {
   color: var(--ink);
 }
@@ -1751,13 +1745,16 @@ html:not(.js) .theme-toggle {
   display: flex;
   align-items: center;
   gap: 1.25rem;
-  min-height: 38px;
-  font-size: 0.9rem;
+  min-height: 44px;
+  font-size: 0.9375rem;
   color: var(--ink-2);
   overflow-x: auto;
 }
 
 .mobile-nav__row a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   white-space: nowrap;
 }
 
@@ -1785,11 +1782,11 @@ html:not(.js) .theme-toggle {
 
 .wb-heading {
   margin: 0 0 0.75rem;
-  font-size: 0.92rem;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink-2);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--ink);
 }
 
 .wb-preset-label {
@@ -2357,5 +2354,19 @@ html:not(.js) .theme-toggle {
   .route-pin {
     height: auto;
     position: static;
+  }
+}
+
+@media (pointer: coarse) {
+  .seg button,
+  .wb-preset,
+  .wb-cli,
+  .term__copy,
+  .gen__check {
+    min-height: 44px;
+  }
+
+  .gen__check {
+    align-items: center;
   }
 }

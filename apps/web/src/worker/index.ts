@@ -217,11 +217,23 @@ async function serveMedia(
   return new Response(body.slice(start, end + 1), { status: 206, headers });
 }
 
+/** Where to send a plain-http visitor. Only the edge sets cf-ray, so `wrangler dev` stays on http. */
+function httpsUpgrade(request: Request): Response | null {
+  if (!request.url.startsWith("http:") || !request.headers.has("cf-ray")) return null;
+  return new Response(null, {
+    status: request.method === "GET" || request.method === "HEAD" ? 301 : 308,
+    headers: { Location: request.url.replace("http:", "https:") },
+  });
+}
+
 export async function handleWorkerRequest(
   request: Request,
   env: WorkerEnv,
   rateLimitMax = RATE_LIMIT_MAX,
 ): Promise<Response> {
+  const upgrade = httpsUpgrade(request);
+  if (upgrade) return upgrade;
+
   const url = new URL(request.url);
   const path = url.pathname;
   const siteUrl = (env.SITE_URL ?? BASE_URL).replace(/\/+$/, "");

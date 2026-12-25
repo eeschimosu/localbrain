@@ -4,6 +4,7 @@ import DemoVideo from "../components/DemoVideo.astro";
 import DiffRows from "../components/DiffRows.astro";
 import HeroPlate from "../components/HeroPlate.astro";
 import SearchLab from "../components/SearchLab.astro";
+import SuiteRow from "../components/SuiteRow.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { ENGINE_SNAPSHOT_DATA } from "../data/demoCorpus";
 import { buildHarness, HARNESSES } from "../data/harnessConfig";
@@ -41,11 +42,6 @@ const INSTALL = [
     name: "npx",
     cmd: "git clone https://github.com/eeschimosu/localbrain && cd localbrain && npx ./packages/cli init ~/brain",
     note: "",
-  },
-  {
-    name: "brew (tap coming)",
-    cmd: 'uv tool install "git+https://github.com/eeschimosu/localbrain#subdirectory=packages/engine" && localbrain init ~/brain',
-    note: "Homebrew tap launches with tag v0.1.0; use the uv command above today.",
   },
 ] as const;
 const breakable = (cmd: string) => cmd.replace(/([/#=])(?=\w)/g, "$1<wbr>").replace(/&(?!\w+;)/g, "&amp;");
@@ -179,7 +175,7 @@ const jsonLd = {
       <div class="container hero-grid">
         <div>
           <h1 class="hero-title">
-            One local brain<br /> for <span class="wl"><span aria-hidden="true">[[</span>every agent<span aria-hidden="true">]]</span></span>
+            One local brain<br /> for <span class="wl"><span aria-hidden="true">[[</span><em class="suite-serif">every agent</em><span aria-hidden="true">]]</span></span>
           </h1>
           <p class="hero-sub">
             Plain Markdown in your own git repo, recalled by Claude Code, Cursor, Codex, Antigravity, Gemini CLI,
@@ -795,6 +791,9 @@ const jsonLd = {
         <a href="/.well-known/mcp.json">MCP manifest</a>
         <a href="/sitemap.xml">Sitemap</a>
       </div>
+    </div>
+    <div class="container">
+      <SuiteRow />
     </div>
   </footer>
 

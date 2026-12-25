@@ -13,6 +13,9 @@ let package = Package(
     targets: [
         .target(
             name: "LocalBrainKit",
+            resources: [
+                .process("PrivacyInfo.xcprivacy"),
+            ],
             swiftSettings: [
                 .enableExperimentalFeature("StrictConcurrency"),
             ]
