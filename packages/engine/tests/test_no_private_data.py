@@ -86,6 +86,8 @@ ALLOWED_EMAIL_DOMAINS = {
     "noreply.github.com",
     "localbrain.dev",
 }
+# The public contact on the site's privacy and terms pages. No other address on that domain is allowed.
+ALLOWED_EMAILS = {"privacy@iglustar.io"}
 
 
 class TestNoPrivateData(unittest.TestCase):
@@ -118,7 +120,7 @@ class TestNoPrivateData(unittest.TestCase):
 
             for match in EMAIL_RE.finditer(content):
                 domain = match.group(1).lower()
-                if domain not in ALLOWED_EMAIL_DOMAINS:
+                if domain not in ALLOWED_EMAIL_DOMAINS and match.group(0).lower() not in ALLOWED_EMAILS:
                     hits.append(f"{rel}: non-placeholder email domain ({domain})")
 
             if extra_terms:
