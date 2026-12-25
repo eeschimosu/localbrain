@@ -284,7 +284,7 @@ html:not(.js) .suite-theme {
 .dl {
   display: grid;
   grid-template-columns: 2.6rem 1rem minmax(0, 1fr);
-  padding-right: 0.9rem;
+  padding-right: 0.4rem;
   font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.75;
