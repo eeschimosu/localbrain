@@ -168,33 +168,7 @@ p {
   margin-left: auto;
 }
 
-.theme-toggle {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.theme-toggle:hover {
-  border-color: var(--line-strong);
-}
-
-.theme-toggle__sun,
-:root[data-theme="dark"] .theme-toggle__moon {
-  display: none;
-}
-
-:root[data-theme="dark"] .theme-toggle__sun {
-  display: block;
-}
-
-/* Without JavaScript the toggle can do nothing */
-html:not(.js) .theme-toggle {
+html:not(.js) .suite-theme {
   display: none;
 }
 
@@ -219,17 +193,6 @@ html:not(.js) .theme-toggle {
   border-color: var(--button-hover);
 }
 
-.btn--ink {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ground);
-}
-
-.btn--ink:hover {
-  background: var(--ink-2);
-  border-color: var(--ink-2);
-}
-
 .btn--quiet {
   background: var(--surface);
   border-color: var(--line);
@@ -252,6 +215,7 @@ html:not(.js) .theme-toggle {
 }
 
 .seg button {
+  min-height: 38px;
   border: 0;
   background: transparent;
   padding: 0.3rem 0.75rem;
@@ -414,7 +378,7 @@ html:not(.js) .theme-toggle {
 .hero-sub {
   margin-top: 1.4rem;
   max-width: 33em;
-  font-size: 1.12rem;
+  font-size: var(--suite-body);
   color: var(--ink-2);
 }
 
@@ -1045,7 +1009,7 @@ html:not(.js) .theme-toggle {
 
 .h2 {
   position: relative;
-  font-size: clamp(1.9rem, 3.6vw, 3rem);
+  font-size: var(--suite-h2);
   font-weight: 700;
   line-height: 1.06;
   letter-spacing: -0.035em;
@@ -1675,7 +1639,7 @@ html:not(.js) .theme-toggle {
 }
 
 .lost h1 {
-  font-size: clamp(2.4rem, 6vw, 4rem);
+  font-size: var(--suite-h1);
   line-height: 1.02;
   letter-spacing: -0.04em;
 }
@@ -1700,7 +1664,7 @@ html:not(.js) .theme-toggle {
 
 .legal h1 {
   margin: 0;
-  font-size: clamp(2.1rem, 5vw, 3.3rem);
+  font-size: var(--suite-h1);
   line-height: 1.05;
   letter-spacing: -0.035em;
 }
@@ -1782,7 +1746,7 @@ html:not(.js) .theme-toggle {
 
 .wb-heading {
   margin: 0 0 0.75rem;
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-size: var(--suite-h2);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -1808,6 +1772,7 @@ html:not(.js) .theme-toggle {
 }
 
 .term__copy {
+  min-height: var(--suite-control-h);
   margin-left: auto;
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -2072,7 +2037,7 @@ html:not(.js) .theme-toggle {
   .wb-preset,
   .wb-cli,
   .term__copy {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .hero-grid,
@@ -2096,7 +2061,7 @@ html:not(.js) .theme-toggle {
   }
 
   .wb-cite {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .merge__join {
@@ -2199,10 +2164,6 @@ html:not(.js) .theme-toggle {
 
   .container {
     width: calc(100% - 2rem);
-  }
-
-  .hero-title {
-    font-size: clamp(2.2rem, 11.2vw, 3.4rem);
   }
 
   .install-bar {
