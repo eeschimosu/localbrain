@@ -43,6 +43,7 @@ writeFileSync(
       domains: ["localbrain.iglustar.io", "localbrain.anvilwolf.com"],
       env: {
         ASSETS: { type: "assets" },
+        DB: { type: "d1", name: "localbrain-waitlist" },
       },
       assets: {
         notFoundHandling: "404-page",

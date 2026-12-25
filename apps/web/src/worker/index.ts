@@ -8,13 +8,14 @@ import {
   handleDemoMcp,
   MAX_DEMO_QUERY_CHARS,
 } from "./mcp.ts";
-import { handlePro, type ProEnv } from "../suite-pro/pro-worker.ts";
+import { handlePro, type ProEnv, type WaitlistDb } from "../suite-pro/pro-worker.ts";
 import { BASE_URL, buildOpenApiSpec } from "./openapi.ts";
 
 const MAX_WORKER_BODY_BYTES = 64 * 1024; // 64 KiB
 
 export interface WorkerEnv extends ProEnv {
   SITE_URL?: string;
+  DB?: WaitlistDb;
   ASSETS?: {
     fetch(request: Request): Promise<Response>;
   };

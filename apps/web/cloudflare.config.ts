@@ -7,6 +7,8 @@ export default {
     domains: ["localbrain.iglustar.io", "localbrain.anvilwolf.com"],
     env: {
       ASSETS: { type: "assets" },
+      // The Pro waitlist. The first deploy creates the database from its name.
+      DB: { type: "d1", name: "localbrain-waitlist" },
     },
     assets: {
       notFoundHandling: "404-page",

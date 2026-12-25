@@ -3,7 +3,7 @@ import SuiteRow from "../components/SuiteRow.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { SITE_URL } from "../config/site";
 import Layout from "../layouts/Layout.astro";
-import { PRO_PRIVACY } from "../suite-pro/pro";
+import { PRO_PRIVACY, WAITLIST_PRIVACY } from "../suite-pro/pro";
 import "../styles/global.css";
 
 const canonicalUrl = `${SITE_URL}/privacy`;
@@ -27,7 +27,7 @@ const canonicalUrl = `${SITE_URL}/privacy`;
     </div>
   </header>
 
-  <main class="container legal">
+  <main id="main" tabindex="-1" class="container legal">
     <p class="legal__eyebrow">Privacy Policy · Effective 2026-12-25</p>
     <h1>Your notes stay on your disk.</h1>
     <p class="legal__lead">
@@ -87,6 +87,7 @@ const canonicalUrl = `${SITE_URL}/privacy`;
           strictly read-only over sample notes; never include private data or credentials in demo
           queries.
         </li>
+        <li><strong>The Pro waitlist:</strong> {WAITLIST_PRIVACY}</li>
         <li><strong>Buying Pro:</strong> {PRO_PRIVACY}</li>
       </ul>
     </section>

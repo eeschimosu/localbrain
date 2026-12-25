@@ -5,10 +5,11 @@ interface Props {
   title: string;
   description: string;
   canonical?: string;
+  noindex?: boolean;
   jsonLd?: Record<string, unknown>;
 }
 
-const { title, description, canonical, jsonLd } = Astro.props;
+const { title, description, canonical, noindex = false, jsonLd } = Astro.props;
 ---
 
 <!doctype html>
@@ -32,6 +33,7 @@ const { title, description, canonical, jsonLd } = Astro.props;
     </script>
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     {canonical && <link rel="canonical" href={canonical} />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -61,6 +63,7 @@ const { title, description, canonical, jsonLd } = Astro.props;
     {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <slot />
   </body>
 </html>

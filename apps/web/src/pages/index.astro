@@ -144,7 +144,7 @@ const jsonLd = {
 >
   <header class="site-header" id="site-header">
     <div class="container header-row">
-      <a class="wordmark" href="#top" data-scroll-link>
+      <a class="wordmark" href="#main" data-scroll-link>
         <img src="/favicon.svg" alt="" width="30" height="30" />
         <span>localbrain</span>
       </a>
@@ -160,19 +160,28 @@ const jsonLd = {
       <div class="header-actions">
         <ThemeToggle />
         <button type="button" class="btn" id="header-copy-install">Copy install</button>
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path class="menu-toggle__open" d="M3 5.5h14M3 10h14M3 14.5h14" />
+            <path class="menu-toggle__close" d="m4.5 4.5 11 11M15.5 4.5l-11 11" />
+          </svg>
+        </button>
       </div>
     </div>
-    <nav class="mobile-nav" aria-label="Quick navigation">
-      <div class="container mobile-nav__row">
+    <nav class="mobile-menu" id="mobile-menu" aria-label="Menu" hidden>
+      <div class="container">
         <a href="#workbench" data-scroll-link>Playground</a>
+        <a href="#route" data-scroll-link>Query trace</a>
+        <a href="#sync" data-scroll-link>Sync</a>
         <a href="#harnesses" data-scroll-link>Connect</a>
         <a href="#benchmarks" data-scroll-link>Benchmarks</a>
+        <a href="#pro" data-scroll-link>Pro</a>
         <a href="https://github.com/eeschimosu/localbrain" target="_blank" rel="noreferrer">GitHub</a>
       </div>
     </nav>
   </header>
 
-  <main id="top">
+  <main id="main" tabindex="-1">
     <section class="hero" id="install">
       <div class="container hero-grid">
         <div>
@@ -790,6 +799,23 @@ const jsonLd = {
         wasScrolled = scrolled;
         header?.classList.toggle("is-scrolled", scrolled);
       }
+    });
+
+    const menuToggle = document.getElementById("menu-toggle")!;
+    const mobileMenu = document.getElementById("mobile-menu")!;
+    const setMenu = (open: boolean) => {
+      mobileMenu.hidden = !open;
+      menuToggle.setAttribute("aria-expanded", String(open));
+      menuToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    };
+    menuToggle.addEventListener("click", () => setMenu(mobileMenu.hidden));
+    mobileMenu.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("a")) setMenu(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || mobileMenu.hidden) return;
+      setMenu(false);
+      menuToggle.focus();
     });
 
     // Smooth in-page navigation through Lenis

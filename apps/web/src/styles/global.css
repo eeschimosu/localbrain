@@ -1651,31 +1651,58 @@ html:not(.js) .suite-theme {
   white-space: nowrap;
 }
 
-.mobile-nav {
+.menu-toggle {
   display: none;
-  border-top: 1px solid var(--line);
-  background: var(--ground);
-}
-
-.mobile-nav__row {
-  display: flex;
+  width: 44px;
+  height: 44px;
   align-items: center;
-  gap: 1.25rem;
-  min-height: 44px;
-  font-size: 0.9375rem;
-  color: var(--ink-2);
-  overflow-x: auto;
-}
-
-.mobile-nav__row a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.mobile-nav__row a:hover {
+  justify-content: center;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
+}
+
+.menu-toggle[aria-expanded="false"] .menu-toggle__close,
+.menu-toggle[aria-expanded="true"] .menu-toggle__open {
+  display: none;
+}
+
+.mobile-menu {
+  position: absolute;
+  inset: 100% 0 auto;
+  padding: 0.5rem 0;
+  background: var(--ground);
+  border-block: 1px solid var(--line);
+}
+
+.mobile-menu a {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: -999rem;
+  z-index: 60;
+  padding: 0.65rem 1rem;
+  border-radius: var(--suite-r-button);
+  background: var(--button);
+  color: var(--on-button);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 1rem;
+}
+
+main:focus {
+  outline: none;
 }
 
 .install-note {
@@ -1948,17 +1975,12 @@ html:not(.js) .suite-theme {
 }
 
 @media (max-width: 1100px) {
-  :root {
-    --header-h: 102px;
-  }
-
   .nav-links {
     display: none;
   }
 
-  .mobile-nav {
-    display: block;
-    width: 100%;
+  .menu-toggle {
+    display: inline-flex;
   }
 
   .wb-grid {
@@ -2117,13 +2139,30 @@ html:not(.js) .suite-theme {
     width: calc(100% - 2rem);
   }
 
-  .install-bar {
-    align-items: flex-start;
+  .header-row {
+    gap: 0.75rem;
   }
 
+  .header-actions {
+    gap: 0.4rem;
+  }
+
+  .header-actions .btn {
+    padding-inline: 1rem;
+  }
+
+  /* One line that scrolls sideways, so the commit below fits on the first screen */
   .install-cmd {
+    align-items: center;
+    min-height: 44px;
+    overflow-x: auto;
     font-size: 12.5px;
-    min-height: 6.6em;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+
+  .install-cmd wbr {
+    display: none;
   }
 
   .wb-source {
@@ -2238,7 +2277,7 @@ html:not(.js) .suite-theme {
   }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 385px) {
   #header-copy-install {
     display: none;
   }
@@ -2280,5 +2319,11 @@ html:not(.js) .suite-theme {
 
   .gen__check {
     align-items: center;
+  }
+}
+
+@media (min-width: 1101px) {
+  .mobile-menu {
+    display: none;
   }
 }
