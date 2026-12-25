@@ -78,7 +78,7 @@ test.describe("LocalBrain landing page", () => {
     await page.goto(WEB_URL);
     expect(await themeOf(page)).toBe("light");
     await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-pressed", "false");
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(247, 246, 242)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 249, 245)");
     await ctx.close();
   });
 
@@ -98,7 +98,7 @@ test.describe("LocalBrain landing page", () => {
     await page.goto(WEB_URL);
     expect(await themeAtBody()).toBe("light");
     await page.locator("#theme-toggle").click();
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(14, 17, 22)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(33, 24, 19)");
 
     await page.reload();
     expect(await themeAtBody()).toBe("dark");
