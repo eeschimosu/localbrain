@@ -22,7 +22,7 @@ export interface ProPlan {
 }
 
 export const SUITE_PASS = { name: "Iglustar All-Access", priceEur: 49 };
-export const SUPPORT_EMAIL = "support@iglustar.io";
+export const SUPPORT_EMAIL = "privacy@iglustar.io";
 
 /** For every site's terms and privacy pages. */
 export const PRO_TERMS =

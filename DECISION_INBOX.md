@@ -3,7 +3,7 @@
 Open decisions for the maintainer. Steps and drafts are in [`docs/LAUNCH_PACK.md`](docs/LAUNCH_PACK.md) and [`docs/DIRECTORIES_AND_BACKLINKS.md`](docs/DIRECTORIES_AND_BACKLINKS.md). Nothing is posted, submitted or published without a yes here.
 
 ## Open
-- [ ] **Open the Pro sale?** The site shows Free and Pro with prices, and says Pro is not on sale. Before opening: build what the Pro rows promise, publish signed builds, confirm the VAT treatment and that `support@iglustar.io` receives mail. Then create an Ed25519 key pair and set `STRIPE_SECRET_KEY`, `PRO_SIGNING_KEY` (private key, PKCS#8, base64) and `PRO_SALES=open` on the Worker (`apps/web`). `PRO_SALES=test` with a Stripe test key tries it without real money.
+- [ ] **Open the Pro sale?** The site shows Free and Pro with prices, and says Pro is not on sale. Before opening: build what the Pro rows promise, publish signed builds, confirm the VAT treatment and that the contact address in the Pro section receives mail. Then create an Ed25519 key pair and set `STRIPE_SECRET_KEY`, `PRO_SIGNING_KEY` (private key, PKCS#8, base64) and `PRO_SALES=open` on the Worker (`apps/web`). `PRO_SALES=test` with a Stripe test key tries it without real money.
 - [ ] **Publish `localbrain` on PyPI?** The name had no PyPI project on 24 December 2026. The GitHub Release, the Homebrew tap and the official MCP Registry all wait for this.
 - [ ] **Then tag `v0.1.0`** on the same commit and publish the GitHub Release?
 - [ ] **Publish the Homebrew formula in our own tap?** It needs the release tarball's checksum, and no `brew` test run is on record.

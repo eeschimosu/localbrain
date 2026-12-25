@@ -41,6 +41,12 @@ function clippedElements(page: Page): Promise<string[]> {
 }
 
 test.describe("LocalBrain landing page", () => {
+  // The Worker answers this on the real site; the local build is served as plain files
+  test.beforeEach(async ({ page }) => {
+    if (process.env.LOCALBRAIN_WEB_URL) return;
+    await page.route("**/api/pro", (route) => route.fulfill({ json: { sale: "closed" } }));
+  });
+
   for (const theme of THEMES) {
     test(`${theme}: scroll checkpoints render with nothing clipped and no errors`, async ({
       page,
