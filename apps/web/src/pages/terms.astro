@@ -3,6 +3,7 @@ import SuiteRow from "../components/SuiteRow.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { SITE_URL } from "../config/site";
 import Layout from "../layouts/Layout.astro";
+import { PRO_TERMS } from "../suite-pro/pro";
 import "../styles/global.css";
 
 const canonicalUrl = `${SITE_URL}/terms`;
@@ -73,6 +74,7 @@ const canonicalUrl = `${SITE_URL}/terms`;
           <strong>No promise of uptime:</strong> The demo can change or go offline without notice. Use
           your own local server for real work.
         </li>
+        <li><strong>Pro:</strong> {PRO_TERMS}</li>
       </ul>
     </section>
 

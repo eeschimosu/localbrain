@@ -8,11 +8,12 @@ import {
   handleDemoMcp,
   MAX_DEMO_QUERY_CHARS,
 } from "./mcp.ts";
+import { handlePro, type ProEnv } from "../suite-pro/pro-worker.ts";
 import { BASE_URL, buildOpenApiSpec } from "./openapi.ts";
 
 const MAX_WORKER_BODY_BYTES = 64 * 1024; // 64 KiB
 
-export interface WorkerEnv {
+export interface WorkerEnv extends ProEnv {
   SITE_URL?: string;
   ASSETS?: {
     fetch(request: Request): Promise<Response>;
@@ -451,6 +452,15 @@ export async function handleWorkerRequest(
     if (request.method === "GET" && path === "/api/demo/graph") {
       return jsonResponse({ ...buildDemoGraph(), note: DATA_BOUNDARY_NOTE }, 200, rlHeaders);
     }
+  }
+
+  if (path === "/api/pro" || path.startsWith("/api/pro/")) {
+    const clientIp = request.headers.get("CF-Connecting-IP") ?? "anonymous";
+    if (!checkRateLimit(`pro:${clientIp}`).allowed) {
+      return jsonResponse({ message: "Too many requests. Try again in a minute." }, 429);
+    }
+    const res = await handlePro(request, env ?? {}, "localbrain", siteUrl);
+    if (res) return res;
   }
 
   if (path === "/api" || path.startsWith("/api/")) {

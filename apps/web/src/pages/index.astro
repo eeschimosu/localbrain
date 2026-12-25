@@ -3,6 +3,7 @@ import { SITE_URL } from "../config/site";
 import DemoVideo from "../components/DemoVideo.astro";
 import DiffRows from "../components/DiffRows.astro";
 import HeroPlate from "../components/HeroPlate.astro";
+import ProSection from "../components/ProSection.astro";
 import SearchLab from "../components/SearchLab.astro";
 import SuiteRow from "../components/SuiteRow.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
@@ -153,6 +154,7 @@ const jsonLd = {
         <a href="#sync" data-scroll-link>Sync</a>
         <a href="#harnesses" data-scroll-link>Connect</a>
         <a href="#benchmarks" data-scroll-link>Benchmarks</a>
+        <a href="#pro" data-scroll-link>Pro</a>
         <a href="https://github.com/eeschimosu/localbrain" target="_blank" rel="noreferrer">GitHub</a>
       </nav>
       <div class="header-actions">
@@ -730,35 +732,7 @@ const jsonLd = {
       </div>
     </section>
 
-    <section class="band" id="pricing">
-      <div class="container">
-        <div class="band-head">
-          <h2 class="h2">Free, and yours to keep</h2>
-          <p>Everything below runs on your own hardware today. If you stop using LocalBrain, you still have a folder of Markdown.</p>
-        </div>
-
-        <div class="core">
-          <div>
-            <p class="core__price">$0 <span>MIT license</span></p>
-            <p class="core__text">
-              The Python engine, git sync, secret guard, MCP server and the local web Memory Explorer.
-            </p>
-            <button type="button" class="btn" id="copy-core-cta">Copy install command</button>
-          </div>
-          <ul class="md-list">
-            <li>No required runtime dependencies in the core engine</li>
-            <li>Supersession chains, and <code class="flag">--as-of</code> to search as of any date</li>
-            <li>Thin scope, path confinement and an inbox for agent writes</li>
-            <li>Explorer bound to localhost, with an optional access token</li>
-            <li>A public read-only demo at /mcp, described in /openapi.json</li>
-          </ul>
-        </div>
-        <p class="core-note">
-          A native macOS menu-bar and iOS companion and a team relay are in development.{" "}
-          <a class="text-link" href="https://github.com/eeschimosu/localbrain" target="_blank" rel="noreferrer">Follow releases on GitHub</a>.
-        </p>
-      </div>
-    </section>
+    <ProSection />
 
     <section class="band" id="faq">
       <div class="container">
@@ -832,7 +806,6 @@ const jsonLd = {
     const installText = document.getElementById("install-text");
     const copyBtn = document.getElementById("copy-install");
     const headerCopyBtn = document.getElementById("header-copy-install");
-    const copyCoreCta = document.getElementById("copy-core-cta");
     const installSwitcher = document.getElementById("install-switcher");
 
     const installNote = document.getElementById("install-note");
@@ -891,10 +864,6 @@ const jsonLd = {
     headerCopyBtn?.addEventListener(
       "click",
       () => void copyText(headerCopyBtn, currentInstallCmd(), "Copy install", installText),
-    );
-    copyCoreCta?.addEventListener(
-      "click",
-      () => void copyText(copyCoreCta, currentInstallCmd(), "Copy install command", installText),
     );
 
     // Signature Scrolltide Stage (#route, 400svh)

@@ -3,6 +3,7 @@ import SuiteRow from "../components/SuiteRow.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { SITE_URL } from "../config/site";
 import Layout from "../layouts/Layout.astro";
+import { PRO_PRIVACY } from "../suite-pro/pro";
 import "../styles/global.css";
 
 const canonicalUrl = `${SITE_URL}/privacy`;
@@ -86,6 +87,7 @@ const canonicalUrl = `${SITE_URL}/privacy`;
           strictly read-only over sample notes; never include private data or credentials in demo
           queries.
         </li>
+        <li><strong>Buying Pro:</strong> {PRO_PRIVACY}</li>
       </ul>
     </section>
 

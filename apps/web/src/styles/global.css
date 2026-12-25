@@ -1,4 +1,5 @@
 @import "./sienna-suite.css";
+@import "../suite-pro/pro.css";
 
 /* Light is the default theme. Dark applies only when the visitor picks it (html[data-theme="dark"]). */
 :root {
@@ -1512,55 +1513,6 @@ html:not(.js) .suite-theme {
   margin-top: 0.9rem;
 }
 
-/* Open core */
-.core {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: clamp(2rem, 4.5vw, 4rem);
-  padding: clamp(1.5rem, 3.5vw, 2.75rem);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-}
-
-.core__price {
-  font-size: clamp(2.6rem, 5vw, 3.75rem);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-
-.core__price span {
-  font-size: 1rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--ink-2);
-}
-
-.core__text {
-  margin: 1rem 0 1.5rem;
-  color: var(--ink-2);
-}
-
-.core .md-list {
-  gap: 0.7rem;
-}
-
-.core .md-list li {
-  color: var(--ink);
-}
-
-.core .md-list li::before {
-  content: "+";
-  color: var(--add);
-  font-weight: 600;
-}
-
-.core-note {
-  margin-top: 1.25rem;
-  color: var(--ink-2);
-}
-
 /* FAQ and footer */
 .faq-item {
   border-bottom: 1px solid var(--line);
@@ -2042,7 +1994,6 @@ html:not(.js) .suite-theme {
 
   .hero-grid,
   .split,
-  .core,
   .merge,
   .gen__grid,
   .lab,

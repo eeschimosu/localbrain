@@ -353,6 +353,14 @@ describe("LocalBrain Cloudflare Worker (SEO/AEO + OpenAPI 3.1 + Live Demo MCP)",
     expect((await get({ Range: "bytes=0-1" }, "/samples/demo-poster.webp")).status).toBe(200);
   });
 
+  it("answers /api/pro and keeps the sale closed without its secrets", async () => {
+    const get = (path: string) =>
+      handleWorkerRequest(new Request(`https://localbrain.iglustar.io${path}`), emptyEnv);
+    expect(await (await get("/api/pro")).json()).toMatchObject({ sale: "closed", app: 29 });
+    expect((await get("/api/pro/checkout")).status).toBe(405);
+    expect((await get("/api/pro/x")).status).toBe(404);
+  });
+
   it("answers GET and HEAD /api/health with 200 JSON", async () => {
     const res = await handleWorkerRequest(
       new Request("https://localbrain.iglustar.io/api/health"),
